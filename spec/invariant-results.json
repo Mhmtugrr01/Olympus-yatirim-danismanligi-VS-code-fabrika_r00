@@ -1,0 +1,281 @@
+[
+  {
+    "id": "SPEC-LOCK",
+    "name": "Spec-lock bütünlüğü",
+    "status": "PASS",
+    "detail": "hash=df805272a97f0945…"
+  },
+  {
+    "id": "FUNNEL-MONOTONIC",
+    "name": "Huni monotonluğu (varlık düzeyi)",
+    "status": "PASS",
+    "detail": "12 varlık, 12 bundle; geçen sayıları monoton.",
+    "evidence": "{\"UNIVERSE\":{\"stage\":\"UNIVERSE\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DATA_READY\":{\"stage\":\"DATA_READY\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"TF_ANALYZED\":{\"stage\":\"TF_ANALYZED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_LINES\":{\"stage\":\"VALID_LINES\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"No valid outer envelope lines satisfied noclip geometry\":7}},\"TOUCH_ARMED\":{\"stage\":\"TOUCH_ARMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"State is FAKEOUT_REJECTED\":2}},\"CONFIRMED\":{\"stage\":\"CONFIRMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Breakout not confirmed on main TF (state: ARMED)\":203,\"Failed type-level validation gate\":30,\"H1 entry confirmation rejected (h1State: INVALID)\":19}},\"SCORE_GTE_50\":{\"stage\":\"SCORE_GTE_50\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Score 45 is below threshold 50\":703}},\"VALID_STOP\":{\"stage\":\"VALID_STOP\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_TARGETS\":{\"stage\":\"VALID_TARGETS\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Insufficient authentic targets found in target pool (1 < 3 required)\":12}},\"T2_REMAINING_POTENTIAL_GTE_10\":{\"stage\":\"T2_REMAINING_POTENTIAL_GTE_10\",\"enteringCount\":12,\"passedCount\":2,\"rejectedCount\":10,\"rejectionHistogram\":{\"T2 remaining potential 4.07% is below 10%\":6,\"T2 remaining potential 4.75% is below 10%\":2,\"T2 remaining potential 1.90% is below 10%\":9,\"T2 remaining potential 1.52% is below 10%\":4,\"T2 remaining potential 0.80% is below 10%\":5,\"T2 remaining potential 2.21% is below 10%\":4,\"T2 remaining potential 4.87% is below 10%\":3,\"T2 remaining potential 6.30% is below 10%\":2,\"T2 remaining potential 1.16% is below 10%\":3,\"T2 remaining potential 0.98% is below 10%\":4,\"T2 remaining potential 2.43% is below 10%\":5,\"T2 remaining potential 1.37% is below 10%\":2,\"T2 remaining potential 4.57% is below 10%\":3,\"T2 remaining potential 2.40% is below 10%\":6,\"T2 remaining potential 0.88% is below 10%\":8,\"T2 remaining potential 8.18% is below 10%\":1,\"T2 remaining potential 3.72% is below 10%\":8,\"T2 remaining potential 4.70% is below 10%\":3,\"T2 remaining potential 0.75% is below 10%\":8,\"T2 remaining potential 2.27% is below 10%\":1,\"T2 remaining potential 1.42% is below 10%\":3,\"T2 remaining potential 1.87% is below 10%\":6,\"T2 remaining potential 2.59% is below 10%\":19,\"T2 remaining potential 6.81% is below 10%\":8,\"T2 remaining potential 6.92% is below 10%\":1,\"T2 remaining potential 2.42% is below 10%\":4,\"T2 remaining potential 3.50% is below 10%\":6,\"T2 remaining potential 1.31% is below 10%\":5,\"T2 remaining potential 3.62% is below 10%\":1,\"T2 remaining potential 1.66% is below 10%\":14,\"T2 remaining potential 0.65% is below 10%\":8,\"T2 remaining potential 2.39% is below 10%\":17}},\"T2_RR_GTE_1_5\":{\"stage\":\"T2_RR_GTE_1_5\",\"enteringCount\":2,\"passedCount\":1,\"rejectedCount\":1,\"rejectionHistogram\":{\"T2 R:R ratio 0.35 is below 1.50\":5,\"T2 R:R ratio 0.24 is below 1.50\":2}},\"MTF_APPROVED\":{\"stage\":\"MTF_APPROVED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DEDUP_CLUSTERED\":{\"stage\":\"DEDUP_CLUSTERED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{\"DEDUP_IDENTICAL_THESIS: Same symbol (AAPL), direction (LONG) and timeframe (4h) duplicate superseded by higher-ranked candidate 46f87e0c61999b8c1155473e8e994ea27245dd411582ffbd7277e639bb688167 (T2 R:R 1.74 vs 1.74)\":8}},\"TOP_10\":{\"stage\":\"TOP_10\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}}}"
+  },
+  {
+    "id": "PIPELINE-REAL-DATA",
+    "name": "Gerçek veri pipeline",
+    "status": "PASS",
+    "detail": "12 varlık, 12 bundle, 1 eligible, 1 curated; COMPLETED_WITH_OPPORTUNITIES.",
+    "evidence": "AAPL 4h LONG 60"
+  },
+  {
+    "id": "DIRECTION-CONSISTENCY",
+    "name": "Yön tutarlılığı",
+    "status": "PASS",
+    "detail": "Tüm adaylarda stop doğru tarafta."
+  },
+  {
+    "id": "RISK-POSITIVE-STRUCTURAL",
+    "name": "Risk pozitif / yapısal stop",
+    "status": "PASS",
+    "detail": "Stop>0, 3 hedef var, T2>=%10, RR>=1.5."
+  },
+  {
+    "id": "DETERMINISM",
+    "name": "Determinizm (aynı veri → aynı çıktı)",
+    "status": "PASS",
+    "detail": "1 aday imzası birebir aynı.",
+    "evidence": "AAPL|4h|LONG|60|322.2907|358.83|411.9593|431.7823|16.04|1.74"
+  },
+  {
+    "id": "ZERO-OPPORTUNITY-EXPLAIN",
+    "name": "0-fırsat açıklanabilirliği",
+    "status": "PASS",
+    "detail": "0 eligible; 4 gerekçeli ret; histogram 1.",
+    "evidence": "Insufficient canonical confirmed pivots (<2) | Insufficient canonical confirmed pivots (<2) | Insufficient canonical confirmed pivots (<2)"
+  },
+  {
+    "id": "AST-INDEX-DISCIPLINE",
+    "name": "Lokal/global indeks disiplini",
+    "status": "PASS",
+    "detail": "0 sliced-pivot kullanımı (legacy olabilir); kanonik hatta findCanonicalPivots kullanılmalı."
+  },
+  {
+    "id": "AST-FALLBACK-SCAN",
+    "name": "Literal fallback / Math.random AST taraması",
+    "status": "FAIL",
+    "detail": "114 numeric fallback, 3 Math.random, 0 sliced-pivot şüphesi. Tüm bulgular: spec/ast-findings.json",
+    "evidence": "70 dosya tarandı; spec/ast-findings.json"
+  },
+  {
+    "id": "AST-FB-1",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "item.targets.t2.percentage || 0",
+    "file": "server\\agents\\cluster-engine.ts",
+    "line": 82,
+    "evidence": "item.targets.t2.percentage || 0"
+  },
+  {
+    "id": "AST-FB-2",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 112,
+    "evidence": "op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0"
+  },
+  {
+    "id": "AST-FB-3",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "b.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 185,
+    "evidence": "b.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-4",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "a.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 185,
+    "evidence": "a.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-5",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "b.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 186,
+    "evidence": "b.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-6",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "a.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 186,
+    "evidence": "a.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-7",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "b.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 187,
+    "evidence": "b.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-8",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "a.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 187,
+    "evidence": "a.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-9",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "curated[i].curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 237,
+    "evidence": "curated[i].curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-10",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "item.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 247,
+    "evidence": "item.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-11",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 251,
+    "evidence": "item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0"
+  },
+  {
+    "id": "AST-FB-12",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 252,
+    "evidence": "weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0"
+  },
+  {
+    "id": "AST-FB-13",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "b.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 319,
+    "evidence": "b.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-14",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "a.curatorScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 319,
+    "evidence": "a.curatorScore || 0"
+  },
+  {
+    "id": "AST-FB-15",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "s.overallScore || 0",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 411,
+    "evidence": "s.overallScore || 0"
+  },
+  {
+    "id": "AST-RND-1",
+    "name": "Math.random in product code",
+    "status": "WARN",
+    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
+    "file": "server\\agents\\curator-engine.ts",
+    "line": 427
+  },
+  {
+    "id": "AST-FB-16",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "rsiArr[rsiArr.length - 1] || 50",
+    "file": "server\\agents\\market-regime-agent.ts",
+    "line": 129,
+    "evidence": "rsiArr[rsiArr.length - 1] || 50"
+  },
+  {
+    "id": "AST-FB-17",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "b.curatorScore || b.overallScore || 0",
+    "file": "server\\agents\\portfolio-manager.ts",
+    "line": 100,
+    "evidence": "b.curatorScore || b.overallScore || 0"
+  },
+  {
+    "id": "AST-FB-18",
+    "name": "Literal numeric fallback",
+    "status": "FAIL",
+    "detail": "a.curatorScore || a.overallScore || 0",
+    "file": "server\\agents\\portfolio-manager.ts",
+    "line": 100,
+    "evidence": "a.curatorScore || a.overallScore || 0"
+  },
+  {
+    "id": "AST-RND-2",
+    "name": "Math.random in product code",
+    "status": "WARN",
+    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
+    "file": "server\\backtest\\canonical-backtest-engine.ts",
+    "line": 422
+  },
+  {
+    "id": "AST-RND-3",
+    "name": "Math.random in product code",
+    "status": "WARN",
+    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
+    "file": "server\\geometry\\canonical-scan-pipeline.ts",
+    "line": 184
+  },
+  {
+    "id": "CALIBRATION-LIVE",
+    "name": "Kalibrasyon canlılığı",
+    "status": "PASS",
+    "detail": "resolved=1, brier=0.09, directional=100",
+    "evidence": "resolveDuePredictions=1"
+  },
+  {
+    "id": "LEDGER-INTEGRITY",
+    "name": "Ledger bütünlüğü",
+    "status": "PASS",
+    "detail": "1164 olay; 0 duplicate eventId.",
+    "evidence": ""
+  },
+  {
+    "id": "DIST-ENDPOINT",
+    "name": "Dist + endpoint smoke",
+    "status": "PASS",
+    "detail": "health=ok; factoryStatus=true."
+  },
+  {
+    "id": "CHART-SIGNAL-EQUALITY",
+    "name": "Grafik ↔ sinyal eşitliği",
+    "status": "PASS",
+    "detail": "AAPL: BOS/sweep/FVG birebir aynı.",
+    "evidence": "{\"signalId\":\"46f87e0c61999b8c1155473e8e994ea27245dd411582ffbd7277e639bb688167\",\"timeframe\":\"4h\"}"
+  },
+  {
+    "id": "FUNNEL-FULL-UNIVERSE",
+    "name": "Tam evren taraması",
+    "status": "SKIP",
+    "detail": "Sandbox: tam evren makro/Binance TLS nedeniyle çalıştırılamadı; 12 likit ABD hissesiyle gerçek pipeline doğrulandı. Üretimde --full ile çalıştır.",
+    "evidence": "FULL_UNIVERSE_ENV_PARTIAL"
+  }
+]

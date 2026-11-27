@@ -1,0 +1,11 @@
+{
+  "version": "spec-lock-v1.0.0",
+  "generatedAt": "2026-11-27T08:10:57.655Z",
+  "ruleCount": 50,
+  "decisionCount": 12,
+  "conflictCount": 17,
+  "unresolved": [
+    "C-13"
+  ],
+  "hash": "df805272a97f09459d68e616f03fe62e65d2853e67e3d242a6216a20921cf68d"
+}
