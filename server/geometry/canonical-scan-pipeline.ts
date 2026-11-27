@@ -667,7 +667,7 @@ export async function executeCanonicalScanPipeline(
 
   const eligibleCandidates = Array.from(dedupByThesis.values()).sort(compareAsymmetricOpportunities);
   for (const opp of eligibleCandidates) {
-    passedCandidatesByStage.DEDUP_CLUSTERED.push(opp.candidateId);
+    passedCandidatesByStage.DEDUP_CLUSTERED.push(opp.symbol);
     recordStage("DEDUP_CLUSTERED", opp.candidateId, opp.symbol, opp.timeframe, "PASSED", undefined, opp.overallScore, 50, [opp.candidateId]);
   }
 
@@ -677,7 +677,7 @@ export async function executeCanonicalScanPipeline(
   // Top 10 strictly selected from eligible pool sorted by compareAsymmetricOpportunities
   const curatedTop10 = eligibleCandidates.slice(0, 10);
   for (const opp of curatedTop10) {
-    passedCandidatesByStage.TOP_10.push(opp.candidateId);
+    passedCandidatesByStage.TOP_10.push(opp.symbol);
     recordStage("TOP_10", opp.candidateId, opp.symbol, opp.timeframe, "PASSED", undefined, opp.overallScore, 10, [opp.candidateId]);
   }
 
@@ -691,7 +691,12 @@ export async function executeCanonicalScanPipeline(
     const prevStage = i > 0 ? ORDERED_FUNNEL_STAGES[i - 1] : null;
 
     const enteringCount = prevStage ? stageSummaries[prevStage]!.passedCount : universe.length;
-    const passedSet = new Set(passedCandidatesByStage[stage]);
+    // Stage ids are symbol, symbol:tf, or symbol:tf:lineId.
+    // The funnel is ASSET-level: count unique symbols so timeframe/candidate
+    // granularity cannot create a false "passed > entering" violation.
+    const passedSet = new Set(
+      passedCandidatesByStage[stage].map((id) => String(id).split(":")[0])
+    );
     // Strict invariant: passedCount must never exceed enteringCount (Global Rule 200)
     const rawPassed = passedSet.size;
     if (rawPassed > enteringCount) {

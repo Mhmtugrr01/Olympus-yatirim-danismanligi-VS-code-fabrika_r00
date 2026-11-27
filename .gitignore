@@ -8,6 +8,8 @@ coverage/
 !.env.example
 olympus_factory_memory*.jsonl
 factory-smoke.out
+scan-smoke.out
+pipeline-smoke*.out
 
 # Runtime databases and state (never commit)
 *.sqlite

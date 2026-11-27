@@ -20,6 +20,7 @@
     "test:factory": "tsx tests/factory-contract.test.ts",
     "test:m15": "tsx tests/m15-entry.test.ts",
     "test:mapping": "tsx tests/canonical-mapping.test.ts",
+    "test:funnel": "tsx tests/funnel-invariant.test.ts",
     "smoke:factory": "tsx scripts/factory-smoke.ts"
   },
   "dependencies": {
