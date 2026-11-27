@@ -883,6 +883,31 @@ function writeResults(results: Result[], hash: string): {
     ]
   }));
 
+  // Automatic inheritance: manual/owner items (e.g. GUARD-INSTALL) survive a
+  // new oracle run. Invariant items are re-evaluated, so fixed ones drop out.
+  try {
+    const prevPath = path.join(SPEC, 'remaining.json');
+    if (fs.existsSync(prevPath)) {
+      const prev = JSON.parse(fs.readFileSync(prevPath, 'utf8'));
+      const openIds = new Set(open.map((i) => i.id));
+      for (const item of prev.items || []) {
+        if (!openIds.has(item.id) && /^(GUARD-|OWNER-|MANUAL-)/.test(String(item.id))) {
+          open.push({ ...item, inheritedFrom: prev.generatedAt });
+          openIds.add(item.id);
+        }
+      }
+      const qIds = new Set(unresolvedQuestions.map((q) => q.id));
+      for (const q of prev.ownerQuestions || []) {
+        if (!qIds.has(q.id) && /^Q-C-13$/.test(String(q.id))) {
+          unresolvedQuestions.push(q);
+          qIds.add(q.id);
+        }
+      }
+    }
+  } catch {
+    // a corrupt previous remaining file must not stop the oracle
+  }
+
   const remaining = {
     version: '1.0',
     generatedAt: new Date().toISOString(),

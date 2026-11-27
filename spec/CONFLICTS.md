@@ -1,6 +1,6 @@
 # OLYMPUS CONFLICTS — Spec-Lock
 
-Generated: 2026-11-27T08:10:57.657Z
+Generated: 2026-11-27T08:13:49.844Z
 Rules: 50 · Decisions: 12 · Conflicts: 17 · Open: 1
 
 | ID | Çelişki | Kurallar | Karar | Durum | Not |
