@@ -1,229 +1,9 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-11-27T08:14:23.036Z",
-  "specLockHash": "df805272a97f09459d68e616f03fe62e65d2853e67e3d242a6216a20921cf68d",
+  "generatedAt": "2026-11-27T10:15:54.383Z",
+  "specLockHash": "983eebff166996ac813d5ac9e49c20894f00292cc2a10a5a259fbba9b44895bc",
   "complete": false,
   "items": [
-    {
-      "id": "AST-FALLBACK-SCAN",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal fallback / Math.random AST taraması",
-      "evidence": "114 numeric fallback, 3 Math.random, 0 sliced-pivot şüphesi. Tüm bulgular: spec/ast-findings.json",
-      "file": null,
-      "line": null,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-1",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "item.targets.t2.percentage || 0",
-      "file": "server\\agents\\cluster-engine.ts",
-      "line": 82,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-2",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 112,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-3",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "b.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 185,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-4",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "a.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 185,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-5",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "b.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 186,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-6",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "a.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 186,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-7",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "b.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 187,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-8",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "a.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 187,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-9",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "curated[i].curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 237,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-10",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "item.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 247,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-11",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 251,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-12",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 252,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-13",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "b.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 319,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-14",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "a.curatorScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 319,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-15",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "s.overallScore || 0",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 411,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-RND-1",
-      "status": "open",
-      "severity": "WARN",
-      "invariant": "Math.random in product code",
-      "evidence": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-      "file": "server\\agents\\curator-engine.ts",
-      "line": 427,
-      "nextAction": "Bağlamı denetle; yanlış pozitifse kuralı daralt."
-    },
-    {
-      "id": "AST-FB-16",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "rsiArr[rsiArr.length - 1] || 50",
-      "file": "server\\agents\\market-regime-agent.ts",
-      "line": 129,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-17",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "b.curatorScore || b.overallScore || 0",
-      "file": "server\\agents\\portfolio-manager.ts",
-      "line": 100,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-FB-18",
-      "status": "open",
-      "severity": "FAIL",
-      "invariant": "Literal numeric fallback",
-      "evidence": "a.curatorScore || a.overallScore || 0",
-      "file": "server\\agents\\portfolio-manager.ts",
-      "line": 100,
-      "nextAction": "Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi."
-    },
-    {
-      "id": "AST-RND-2",
-      "status": "open",
-      "severity": "WARN",
-      "invariant": "Math.random in product code",
-      "evidence": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-      "file": "server\\backtest\\canonical-backtest-engine.ts",
-      "line": 422,
-      "nextAction": "Bağlamı denetle; yanlış pozitifse kuralı daralt."
-    },
-    {
-      "id": "AST-RND-3",
-      "status": "open",
-      "severity": "WARN",
-      "invariant": "Math.random in product code",
-      "evidence": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-      "file": "server\\geometry\\canonical-scan-pipeline.ts",
-      "line": 184,
-      "nextAction": "Bağlamı denetle; yanlış pozitifse kuralı daralt."
-    },
     {
       "id": "FUNNEL-FULL-UNIVERSE",
       "status": "open",
@@ -232,30 +12,21 @@
       "evidence": "Sandbox: tam evren makro/Binance TLS nedeniyle çalıştırılamadı; 12 likit ABD hissesiyle gerçek pipeline doğrulandı. Üretimde --full ile çalıştır.",
       "file": null,
       "line": null,
-      "nextAction": "Ortam/veri erişimi sağlanınca yeniden çalıştır."
+      "approvalRequired": true,
+      "nextAction": "Export the corporate root/intermediate CA as Base64 X.509 from Windows Certificates (Trusted Root), convert to PEM, set NODE_EXTRA_CA_CERTS=C:\\certs\\corporate-root.pem, then run --full. Do not hardcode the cert."
     },
     {
       "id": "GUARD-INSTALL",
       "status": "open",
       "severity": "UNRESOLVED",
       "invariant": "Workspace-guard false positives",
-      "evidence": "Fixed guard tests 10/10 PASS; install blocked because .claude/hooks is outside write roots. See spec/GUARD-FALSE-POSITIVES.md",
+      "evidence": "Fixed guard tests 10/10 PASS. Original backed up to C:\\Users\\mehmet.ugur.EKOS\\AI-Workspace\\.guard-backups\\workspace-guard.mjs.20261127.bak (SHA-256 CA4A31320B6C0F24F39214435A4AD53E8E8A0D49AD0E397380D0D7D0B2F54F28, MATCH=True). Agent install attempt denied by active guard: target outside WRITE_ROOTS. See spec/GUARD-FALSE-POSITIVES.md",
       "file": ".claude/hooks/workspace-guard.mjs",
       "line": null,
-      "nextAction": "Owner approves one copy command; then re-test the installed hook.",
+      "nextAction": "Owner runs the single Copy-Item command in spec/GUARD-FALSE-POSITIVES.md; then verify installed-hook SHA-256 equals fixed file, run the allow/deny probes, and run the 10/10 suite. Remove this item only after those pass.",
       "approvalRequired": true,
-      "inheritedFrom": "2026-11-27T11:12:15.1327701+03:00"
+      "inheritedFrom": "2026-11-27T10:14:23.536Z"
     }
   ],
-  "ownerQuestions": [
-    {
-      "id": "Q-C-13",
-      "question": "Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0. 135 puanlık kilit skorda makro, tükeniş, S/R+Fib ve MTF bileşenlerinin ağırlığı kaç puan?",
-      "options": [
-        "A: 0 — yalnız bağlam/kapı; skor değişmez.",
-        "B: 45/30/10/15/15/10/5/5 yeniden dağıtım.",
-        "C: 100’lük tabloyu 135’e normalize et."
-      ]
-    }
-  ]
+  "ownerQuestions": []
 }

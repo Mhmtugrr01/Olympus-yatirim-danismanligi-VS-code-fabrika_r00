@@ -5,6 +5,7 @@ import { executeFullScan, executeOracleDeepDive, getScanStatus } from './scanner
 import { getSignalsStore } from './signal-db';
 import { getAllMarketRegimes } from './agents/market-regime-agent';
 import { allAsync, runAsync } from './sqlite-db';
+import { formatFinite, optionalFinite } from './utils/integrity';
 
 const DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000; // 24-hour deduplication window
 
@@ -335,7 +336,7 @@ export async function sendTelegramNotification(opportunity: SignalOpportunity) {
     `• 4H RSI: ${op.quantDetails?.h4Rsi ?? 'N/A'} (${(op.quantDetails?.divergenceType ?? 'N/A').replace(/_/g, ' ')})\n` +
     `• Gövde Kırılımı (CHOCH): ${op.quantDetails?.chochLevel ?? 'N/A'}\n` +
     `• Likidite Sweep: ${op.quantDetails?.sweepLevel ?? 'N/A'}\n` +
-    `• Hacim Artış Çarpanı: ${op.quantDetails?.volumeSurgeRatio ?? 1.5}x\n\n` +
+    `• Hacim Artış Çarpanı: ${formatFinite(op.quantDetails?.volumeSurgeRatio, 2) === 'N/A' ? 'N/A' : formatFinite(op.quantDetails?.volumeSurgeRatio, 2) + 'x'}\n\n` +
     `🌐 *Makro Durum*: ${op.macroConfirmation?.note ?? 'Nötr / Onaylandı'}\n` +
     `📜 *Tarihsel Fraktal*: ${op.historicalSimilarity?.winRatioText ?? 'Yüksek Benzerlik'}\n\n` +
     `⚠️ _Orta vadeli karar destek önerisidir. Otonom emir verilmez._`;
@@ -369,7 +370,7 @@ export async function sendTelegramSignalUpgrade(op: SignalOpportunity, oldOp: Si
     return;
   }
 
-  const dedupKey = `UPGRADE_${op.symbol}_${op.direction}_${Math.round((op.invalidationLevel || 0) * 10000)}`;
+  const dedupKey = `UPGRADE_${op.symbol}_${op.direction}_${formatFinite(op.invalidationLevel, 4)}`;
   if (!shouldDispatchTelegram(dedupKey, 12 * 60 * 60 * 1000)) {
     return;
   }
@@ -523,13 +524,13 @@ export async function sendTelegramPortfolioRotation(
     return;
   }
 
-  const outScore = outAsset.curatorScore ?? outAsset.overallScore ?? 70;
-  const inScore = inAsset.curatorScore ?? inAsset.overallScore ?? 80;
+  const outScore = optionalFinite(outAsset.curatorScore) ?? optionalFinite(outAsset.overallScore);
+  const inScore = optionalFinite(inAsset.curatorScore) ?? optionalFinite(inAsset.overallScore);
 
   const tgMessage = `🔄 *OLYMPUS ELİT PORTFÖY ROTASYONU (SWAP)* 🔄\n\n` +
-    `🔴 *Çıkarılan*: *${outAsset.symbol}* (Skor: %${outScore})\n` +
-    `🟢 *Eklenen*: *${inAsset.symbol}* (Skor: %${inScore})\n` +
-    `📊 *Net Asimetri Kazancı*: \`+${netAlpha > 0 ? netAlpha : 0}R\`\n` +
+    `🔴 *Çıkarılan*: *${outAsset.symbol}* (Skor: %${outScore === null ? 'N/A' : outScore})\n` +
+    `🟢 *Eklenen*: *${inAsset.symbol}* (Skor: %${inScore === null ? 'N/A' : inScore})\n` +
+    `📊 *Net Asimetri Kazancı*: \`${netAlpha >= 0 ? '+' : ''}${netAlpha.toFixed(2)}R\`\n` +
     `⚖️ *Gerekçe*: ${reason}\n\n` +
     `_Sistem global 10 varlık tavanını korumak için en zayıf pozisyonu daha yüksek asimetrili adayla değiştirdi._`;
 

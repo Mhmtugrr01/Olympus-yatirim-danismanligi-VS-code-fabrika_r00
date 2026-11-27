@@ -199,19 +199,17 @@
   },
   {
     "id": "SCORE-004",
-    "source": "R03 çekirdek",
-    "rule": "Bileşenler: fiyat 45, RSI kırılımı 40, RSI uyumsuzluğu 25, sweep 10, hacim 15.",
-    "predicate": "score.components===[45,40,25,10,15]"
+    "source": "sahip D-13 (C-13=B)",
+    "rule": "Bileşenler: fiyat 45, RSI 30, sweep 10, hacim 15, makro 15, tükeniş 10, S/R+Fib 5, MTF 5.",
+    "predicate": "score.components===[45,30,10,15,15,10,5,5]",
+    "decision": "D-13"
   },
   {
     "id": "SCORE-005",
-    "source": "r04 §13 vs R03",
-    "rule": "Makro/tükeniş/S-R/MTF ağırlıkları 135 içinde tanımlı değil.",
-    "predicate": "score.macroWeight!==undefined",
-    "status": "UNRESOLVED",
-    "conflicts": [
-      "C-13"
-    ]
+    "source": "sahip D-13",
+    "rule": "N/A bileşen ağırlıktan düşülür; kalan ağırlıklar üzerinden 135’e normalize edilir.",
+    "predicate": "score.naNormalized===true && score.decisionBasis===135",
+    "decision": "D-13"
   },
   {
     "id": "TARGET-001",

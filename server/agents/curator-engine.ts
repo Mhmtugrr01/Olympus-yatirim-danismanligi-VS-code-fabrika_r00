@@ -1,11 +1,22 @@
+import crypto from 'crypto';
 import { SignalOpportunity, AssetType, RotationEvent } from '../types';
 import { normalizeSymbol } from '../signal-db';
+import { CANONICAL_ELIGIBILITY_THRESHOLD } from '../geometry/canonical-score';
+import { requireFinite, optionalFinite } from '../utils/integrity';
 
 export interface CuratedAssetClassResult {
   assetType: AssetType;
   topOpportunities: SignalOpportunity[];
   archivedOpportunitiesCount: number;
   totalQualifiedCount: number;
+}
+
+/** Ranking is only allowed for items with a validated finite curatorScore. */
+function compareByCuratorScoreDesc(a: SignalOpportunity, b: SignalOpportunity): number {
+  return (
+    requireFinite(b.curatorScore, 'curatorScore') -
+    requireFinite(a.curatorScore, 'curatorScore')
+  );
 }
 
 export interface DualLayerCurationResult {
@@ -63,7 +74,11 @@ export function isValidCuratableOpportunity(op: SignalOpportunity): boolean {
     return true;
   }
 
-  if (typeof op.overallScore !== 'number' || isNaN(op.overallScore) || op.overallScore < 50) {
+  if (
+    typeof op.overallScore !== 'number' ||
+    isNaN(op.overallScore) ||
+    op.overallScore < CANONICAL_ELIGIBILITY_THRESHOLD
+  ) {
     return false;
   }
   const currentPrice = op.currentPrice || op.entryZone?.currentPrice;
@@ -103,14 +118,25 @@ export function isValidCuratableOpportunity(op: SignalOpportunity): boolean {
  * Saf SMC teknik kalitesini (%40), R:R asimetrisini (%35) ve potansiyel kâr marjını (%25) birleştirir.
  * Sıfır varsayılan uydurma kuralı: Eksik parametre varsa asla 2.0 veya 50 gibi sentetik değer uydurmaz.
  */
+export function resolveCompositeInputs(op: SignalOpportunity): { rr: number; potPercent: number } {
+  const rr = op?.targets?.t2?.rr ?? op?.riskRewardRatio;
+  const potPercent = op?.targets?.t2?.percentage ?? op?.t2RemainingPotentialPct;
+  if (typeof rr !== 'number' || !Number.isFinite(rr)) {
+    throw new Error(`[Curator Integrity Error] ${op?.symbol || 'Unknown'} T2 R:R eksik; sentetik varsayılan (0/2.0) yasaktır.`);
+  }
+  if (typeof potPercent !== 'number' || !Number.isFinite(potPercent)) {
+    throw new Error(`[Curator Integrity Error] ${op?.symbol || 'Unknown'} T2 potansiyeli eksik; sentetik varsayılan (0) yasaktır.`);
+  }
+  return { rr, potPercent };
+}
+
 export function calculateCompositeScore(op: SignalOpportunity): number {
   if (!isValidCuratableOpportunity(op)) {
     throw new Error(`[Curator Integrity Error] ${op?.symbol || 'Unknown'} uygun bir fırsat değildir. Sentetik varsayılan değerler (örn: 2.0) kesinlikle yasaktır.`);
   }
 
   const overall = op.overallScore;
-  const rr = op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0;
-  const potPercent = op.targets?.t2?.percentage ?? op.t2RemainingPotentialPct ?? 0;
+  const { rr, potPercent } = resolveCompositeInputs(op);
 
   const score = (overall * 0.40) + (rr * 10 * 0.35) + (potPercent * 0.25);
   return Number(score.toFixed(2));
@@ -181,10 +207,10 @@ export function curateOpportunitiesDualLayer(
     }
   }
 
-  // Skorlarına göre azalan sırala
-  protectedItems.sort((a, b) => (b.curatorScore || 0) - (a.curatorScore || 0));
-  incumbentItems.sort((a, b) => (b.curatorScore || 0) - (a.curatorScore || 0));
-  newCandidateItems.sort((a, b) => (b.curatorScore || 0) - (a.curatorScore || 0));
+  // Skorlarına göre azalan sırala (doğrulanmış skor; eksik skor sıralamaya girmez)
+  protectedItems.sort(compareByCuratorScoreDesc);
+  incumbentItems.sort(compareByCuratorScoreDesc);
+  newCandidateItems.sort(compareByCuratorScoreDesc);
 
   const curated: SignalOpportunity[] = [];
   const archived: SignalOpportunity[] = [];
@@ -234,7 +260,7 @@ export function curateOpportunitiesDualLayer(
 
       for (let i = 0; i < curated.length; i++) {
         if (!curated[i].isProtectedWinningTrade) {
-          const s = curated[i].curatorScore || 0;
+          const s = requireFinite(curated[i].curatorScore, 'curatorScore');
           if (s < lowestScore) {
             lowestScore = s;
             weakestIdx = i;
@@ -244,12 +270,13 @@ export function curateOpportunitiesDualLayer(
 
       if (weakestIdx !== -1) {
         const weakestMember = curated[weakestIdx];
-        const candidateScore = item.curatorScore || 0;
+        const candidateScore = requireFinite(item.curatorScore, 'curatorScore');
         const scoreDelta = +(candidateScore - lowestScore).toFixed(2);
 
         const frictionR = ASSET_CLASS_FRICTION_R[item.assetType] || 0.15;
-        const candidateRR = item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0;
-        const weakestRR = weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0;
+        // Missing T2 R:R must reject the rotation; T1/2.0 fallbacks are banned.
+        const candidateRR = resolveCompositeInputs(item).rr;
+        const weakestRR = resolveCompositeInputs(weakestMember).rr;
         const rrDelta = +(candidateRR - weakestRR).toFixed(2);
 
         // ÇİFT EŞİKLİ HİSTEREZİS DENETİMİ:
@@ -316,7 +343,7 @@ export function curateOpportunitiesDualLayer(
   }
 
   // Son sıralama ve sıralama numaralandırması (1..10)
-  curated.sort((a, b) => (b.curatorScore || 0) - (a.curatorScore || 0));
+  curated.sort(compareByCuratorScoreDesc);
   const finalCurated = curated.slice(0, GLOBAL_MAX_PORTFOLIO_CAPACITY).map((op, idx) => ({
     ...op,
     isCuratedTop10: true,
@@ -408,7 +435,8 @@ export function autoReplenishCuratedTop10(
     if (activeTop10Symbols.has(s.symbol)) return false;
     if (!['ACTIVE', 'PENDING'].includes(s.status)) return false;
     if (!isValidCuratableOpportunity(s)) return false;
-    if ((s.overallScore || 0) < 65) return false;
+    const overall = optionalFinite(s.overallScore);
+    if (overall === null || overall < CANONICAL_ELIGIBILITY_THRESHOLD) return false;
     return true;
   });
 
@@ -424,7 +452,7 @@ export function autoReplenishCuratedTop10(
     promotedSignals.push(candidate);
 
     const rotEvent: RotationEvent = {
-      id: `replenish-${candidate.assetType}-${candidate.symbol}-${timestamp}-${Math.random().toString(36).substring(2, 6)}`,
+      id: `replenish-${candidate.assetType}-${candidate.symbol}-${crypto.createHash('sha256').update(`${candidate.assetType}|${candidate.symbol}|${candidateScore}|${candidate.targets?.t2?.price ?? ''}|${candidate.invalidationLevel ?? ''}|${evictedSymbol || 'RESERVED_SLOT'}`).digest('hex').slice(0, 8)}`,
       assetType: candidate.assetType,
       assetClass: candidate.assetType,
       evictedSymbol: evictedSymbol || 'RESERVED_SLOT',

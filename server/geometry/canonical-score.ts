@@ -4,24 +4,25 @@
  * 
  * KRİTİK GÖREV VE SÖZLEŞME KURALLARI (GLOBAL KURAL 5-11 & FAZ F):
  * 1. Tek authoritative fonksiyon calculateCanonicalOpportunityScore().
- * 2. Beş ikili (binary: tam puan veya 0) bileşen:
- *    - priceBreakout: 45 puan (Fiyat grafiği kırılımı)
- *    - rsiBreakout:   40 puan (RSI trend çizgisi kırılımı)
- *    - rsiDivergence: 25 puan (Yönle uyumlu gerçek RSI uyumsuzluğu)
+ * 2. C-13=B bileşen ağırlıkları (sahip D-13):
+ *    - priceBreakout: 45 puan (Fiyat grafiği kırılımı, HARD GATE)
+ *    - rsi:           30 puan (RSI kırılımı veya yönlü uyumsuzluk; birleşik)
  *    - liquiditySweep: 10 puan (Gerçek likidite sweep)
  *    - volumeChange:  15 puan (Anlamlı hacim artışı >= 1.5x veya azalışı <= 2/3x)
- * 3. Maksimum ham skor: 135. Fırsat uygunluk eşiği: ham skor >= 50.
+ *    - macro:         15 puan (Doğrulanmış makro hizalama)
+ *    - exhaustion:    10 puan (Doğrulanmış tükeniş kanıtı)
+ *    - srFib:          5 puan (Doğrulanmış S/R + Fibonacci konfluensi)
+ *    - mtf:            5 puan (Doğrulanmış MTF hiyerarşisi)
+ * 3. Maksimum ham skor: 135. Fırsat uygunluk eşiği: normalize skor >= 68.
  * 4. Fiyat kırılımı (priceBreakout) hem 45 puanlık skor bileşeni hem de ayrı HARD GATE'tir.
- *    Fiyat kırılımı olmayan aday (RSI kırılımı 40 + RSI uyumsuzluğu 25 = 65 >= 50 olsa dahi)
- *    ASLA fırsat olarak yayınlanamaz (isEligible = false).
- * 5. Skor bileşenleri ikilidir: her bileşen ya tam puan ya 0 alır.
- *    Ara puan, interpolasyon, gizli ağırlık, farklı normalizasyon yasaktır.
- *    135 puan 100'e sıkıştırılamaz (No clamp / No compression).
- * 6. Makro veri bu skorun parçası DEĞİLDİR (0 puan katkı).
+ *    Fiyat kırılımı olmayan aday ASLA fırsat olarak yayınlanamaz (isEligible = false).
+ * 5. N/A bileşenin ağırlığı toplam ağırlıktan düşülür; kalan ağırlıklar üzerinden
+ *    135'e normalize edilir. Mevcut olmayan kanıt 0 puan gibi sayılmaz.
+ * 6. Makro/tükeniş/S-R-Fib/MTF kanıtı yoksa bileşen N/A'dır; sentetik değer üretilmez.
  * 7. Yön ayrımı: LONG ve SHORT ayrı skorlanır. Yönle uyumsuz RSI veya sweep kanıtı o yöne puan veremez.
  * 8. Hacim formülü: teyit mumunun hacmi / önceki 20 kapalı H1 mumunun ortalama hacmi.
  *    Oran >= 1.5 veya <= 2/3 ise 15 puan; aksi halde 0. Önceki 20 geçerli mum yoksa hacim kanıtı UNKNOWN, puan 0.
- * 9. Aynı sembol+TF için iki yön de >= 50 ve tüm kapılar PASS ise DIRECTIONAL_CONFLICT üretilir.
+ * 9. Aynı sembol+TF için iki yön de >= 68 ve tüm kapılar PASS ise DIRECTIONAL_CONFLICT üretilir.
  */
 
 import crypto from "crypto";
@@ -37,8 +38,9 @@ import {
 } from "./types";
 import { generateCanonicalRsiEvidence } from "./rsi-engine";
 
-export const CANONICAL_SCORE_ENGINE_VERSION = "FAZ_F_SCORE_V2.0_135";
-export const CANONICAL_ELIGIBILITY_THRESHOLD = 50;
+export const CANONICAL_SCORE_ENGINE_VERSION = "FAZ_F_SCORE_V3.0_B_NA";
+export const CANONICAL_ELIGIBILITY_THRESHOLD = 68;
+export const CANONICAL_SCORE_WEIGHTS_B = [45, 30, 10, 15, 15, 10, 5, 5] as const;
 
 export interface CanonicalScoreInputOptions {
   readonly customRsiEvidence?: ForensicNumericEvidence<{
@@ -62,6 +64,9 @@ export interface CanonicalScoreInputOptions {
   readonly currentCandleVolumeRatio?: number;
   readonly h1Candles?: CanonicalCandle[];
   readonly candidateDirection?: "UP" | "DOWN" | "LONG" | "SHORT";
+  readonly exhaustionEvidence?: ForensicNumericEvidence<{ exhausted: boolean }>;
+  readonly srFibEvidence?: ForensicNumericEvidence<{ confluence: boolean }>;
+  readonly mtfApproved?: boolean;
 }
 
 /**
@@ -418,9 +423,175 @@ export function scoreVolumeChangeComponent(
   };
 }
 
+function evidenceSnapshotId(prefix: string, candidate: ValidatedBreakoutCandidate): string {
+  return crypto
+    .createHash("sha256")
+    .update(`${prefix}:${candidate.ledgerEntry.eventId}:${candidate.ledgerEntry.lastUpdateTime}`)
+    .digest("hex")
+    .substring(0, 16);
+}
+
+/**
+ * C-13=B: combined RSI component (0 or 30).
+ * RSI breakout OR direction-aligned divergence earns the full 30.
+ * If no authenticated RSI evidence exists the component is N/A (weight removed).
+ */
+export function scoreRsiCombinedComponent(
+  candidate: ValidatedBreakoutCandidate,
+  rsiEvidence?: ForensicNumericEvidence<any>,
+  direction: "UP" | "DOWN" = "UP"
+): {
+  score: number;
+  available: boolean;
+  evidence: ForensicNumericEvidence<any>;
+  breakout: ReturnType<typeof scoreRsiBreakoutComponent>;
+  divergence: ReturnType<typeof scoreRsiDivergenceComponent>;
+} {
+  const breakout = scoreRsiBreakoutComponent(candidate, rsiEvidence, direction);
+  const divergence = scoreRsiDivergenceComponent(candidate, rsiEvidence, direction);
+  const available = breakout.evidence.status === "VALID" || divergence.evidence.status === "VALID";
+  const earned = breakout.score > 0 || divergence.score > 0 ? 30 : 0;
+  const snapshotId = evidenceSnapshotId("RSI_COMBINED", candidate);
+
+  return {
+    score: earned,
+    available,
+    breakout,
+    divergence,
+    evidence: {
+      value: { rsiBreakoutScore: breakout.score, rsiDivergenceScore: divergence.score },
+      source: "RSI_COMBINED_ENGINE",
+      sourceTime: candidate.ledgerEntry.lastUpdateTime,
+      timeframe: candidate.ledgerEntry.timeframe,
+      sourceType: "RSI_COMBINED_ENGINE",
+      snapshotId,
+      calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
+      status: available ? "VALID" : "UNAVAILABLE",
+      rejectionReason: available ? undefined : "No authenticated RSI evidence available"
+    }
+  };
+}
+
+/**
+ * C-13=B: macro component (0 or 15). N/A when no validated macro evidence.
+ */
+export function scoreMacroBComponent(
+  candidate: ValidatedBreakoutCandidate,
+  macroEvidence?: ForensicNumericEvidence<any>
+): { score: number; available: boolean; evidence: ForensicNumericEvidence<any> } {
+  const snapshotId = evidenceSnapshotId("MACRO_B", candidate);
+  if (!macroEvidence || macroEvidence.status !== "VALID") {
+    return {
+      score: 0,
+      available: false,
+      evidence:
+        macroEvidence ||
+        ({
+          value: { alignedMacroIndices: [], totalChecked: 0 },
+          source: "MACRO_FEED",
+          sourceTime: candidate.ledgerEntry.lastUpdateTime,
+          timeframe: "1d",
+          sourceType: "MACRO_FEED",
+          snapshotId,
+          calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
+          status: "UNAVAILABLE",
+          rejectionReason: "No validated macro evidence available"
+        } as ForensicNumericEvidence<any>)
+    };
+  }
+
+  const aligned = Array.isArray(macroEvidence.value?.alignedMacroIndices)
+    ? macroEvidence.value.alignedMacroIndices.length
+    : 0;
+  const passed = macroEvidence.value?.passed === true || aligned > 0;
+  return { score: passed ? 15 : 0, available: true, evidence: macroEvidence };
+}
+
+/**
+ * C-13=B: exhaustion component (0 or 10). N/A unless exhaustion evidence is validated.
+ */
+export function scoreExhaustionComponent(
+  candidate: ValidatedBreakoutCandidate,
+  evidence?: ForensicNumericEvidence<{ exhausted: boolean }>
+): { score: number; available: boolean; evidence: ForensicNumericEvidence<any> } {
+  const snapshotId = evidenceSnapshotId("EXHAUSTION", candidate);
+  const available = evidence?.status === "VALID";
+  return {
+    score: available && evidence?.value?.exhausted === true ? 10 : 0,
+    available,
+    evidence:
+      evidence ||
+      ({
+        value: { exhausted: false },
+        source: "EXHAUSTION_ENGINE",
+        sourceTime: candidate.ledgerEntry.lastUpdateTime,
+        timeframe: candidate.ledgerEntry.timeframe,
+        sourceType: "EXHAUSTION_ENGINE",
+        snapshotId,
+        calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
+        status: "UNAVAILABLE",
+        rejectionReason: "No validated exhaustion evidence available"
+      } as ForensicNumericEvidence<any>)
+  };
+}
+
+/**
+ * C-13=B: S/R + Fib confluence component (0 or 5). N/A unless evidence is validated.
+ */
+export function scoreSrFibComponent(
+  candidate: ValidatedBreakoutCandidate,
+  evidence?: ForensicNumericEvidence<{ confluence: boolean }>
+): { score: number; available: boolean; evidence: ForensicNumericEvidence<any> } {
+  const snapshotId = evidenceSnapshotId("SR_FIB", candidate);
+  const available = evidence?.status === "VALID";
+  return {
+    score: available && evidence?.value?.confluence === true ? 5 : 0,
+    available,
+    evidence:
+      evidence ||
+      ({
+        value: { confluence: false },
+        source: "SR_FIB_ENGINE",
+        sourceTime: candidate.ledgerEntry.lastUpdateTime,
+        timeframe: candidate.ledgerEntry.timeframe,
+        sourceType: "SR_FIB_ENGINE",
+        snapshotId,
+        calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
+        status: "UNAVAILABLE",
+        rejectionReason: "No validated S/R + Fibonacci evidence available"
+      } as ForensicNumericEvidence<any>)
+  };
+}
+
+/**
+ * C-13=B: MTF component (0 or 5). N/A when MTF approval is unknown.
+ */
+export function scoreMtfComponent(
+  candidate: ValidatedBreakoutCandidate,
+  mtfApproved?: boolean
+): { score: number; available: boolean; evidence: ForensicNumericEvidence<any> } {
+  const snapshotId = evidenceSnapshotId("MTF", candidate);
+  const available = typeof mtfApproved === "boolean";
+  return {
+    score: available && mtfApproved ? 5 : 0,
+    available,
+    evidence: {
+      value: { mtfApproved: available ? mtfApproved : null },
+      source: "MTF_ENGINE",
+      sourceTime: candidate.ledgerEntry.lastUpdateTime,
+      timeframe: candidate.ledgerEntry.timeframe,
+      sourceType: "MTF_ENGINE",
+      snapshotId,
+      calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
+      status: available ? "VALID" : "UNAVAILABLE",
+      rejectionReason: available ? undefined : "MTF approval evidence not provided"
+    }
+  };
+}
+
 /**
  * SOLE PRODUCTION GATEWAY FOR CANONICAL SCORING (FAZ F)
- * Pure Deterministic 0–135 Opportunity Scoring Engine
+ * Pure Deterministic 0–135 Opportunity Scoring Engine (C-13=B)
  */
 export function calculateCanonicalOpportunityScore(
   candidate: ValidatedBreakoutCandidate,
@@ -435,42 +606,41 @@ export function calculateCanonicalOpportunityScore(
   const directionStr = (options?.candidateDirection || candidate.ledgerEntry.direction || "UP").toUpperCase();
   const canonicalDir: "UP" | "DOWN" = (directionStr === "DOWN" || directionStr === "SHORT") ? "DOWN" : "UP";
 
-  // 1. Price Breakout (Binary: 0 or 45) — HARD GATE
+  // C-13=B components. N/A weights are removed from the denominator.
   const priceRes = scorePriceBreakoutComponent(candidate);
-
-  // 2. RSI Trendline Breakout (Binary: 0 or 40)
-  const rsiBreakRes = scoreRsiBreakoutComponent(candidate, options?.customRsiEvidence, canonicalDir);
-
-  // 3. RSI Divergence (Binary: 0 or 25)
-  const rsiDivRes = scoreRsiDivergenceComponent(candidate, options?.customRsiEvidence, canonicalDir);
-
-  // 4. Liquidity Sweep (Binary: 0 or 10)
+  const rsiRes = scoreRsiCombinedComponent(candidate, options?.customRsiEvidence, canonicalDir);
   const sweepRes = scoreLiquiditySweepComponent(candidate, options?.sweepEvidence);
-
-  // 5. Volume Change (Binary: 0 or 15)
   const volumeRes = scoreVolumeChangeComponent(candidate, options?.h1Candles, options?.currentCandleVolumeRatio);
+  const macroRes = scoreMacroBComponent(candidate, options?.macroEvidence);
+  const exhaustionRes = scoreExhaustionComponent(candidate, options?.exhaustionEvidence);
+  const srFibRes = scoreSrFibComponent(candidate, options?.srFibEvidence);
+  const mtfRes = scoreMtfComponent(candidate, options?.mtfApproved);
 
-  const components: CanonicalScoreComponents = {
-    priceBreakout: priceRes.score,
-    rsiBreakout: rsiBreakRes.score,
-    rsiDivergence: rsiDivRes.score,
-    liquiditySweep: sweepRes.score,
-    volumeChange: volumeRes.score,
-    // Historical backward compatibility fields
-    structure: priceRes.score,
-    rsi: rsiBreakRes.score + rsiDivRes.score,
-    volume: volumeRes.score,
-    sweep: sweepRes.score,
-    macro: 0
+  const componentAvailability = {
+    price: true,
+    rsi: rsiRes.available,
+    sweep: sweepRes.evidence.status === "VALID",
+    volume: volumeRes.evidence.status === "VALID",
+    macro: macroRes.available,
+    exhaustion: exhaustionRes.available,
+    srFib: srFibRes.available,
+    mtf: mtfRes.available
   };
 
-  // Exact mathematical sum invariant (Max 135)
-  const overallScore =
-    components.priceBreakout +
-    components.rsiBreakout +
-    components.rsiDivergence +
-    components.liquiditySweep +
-    components.volumeChange;
+  const weighted = [
+    { key: "price", weight: 45, available: componentAvailability.price, earned: priceRes.score },
+    { key: "rsi", weight: 30, available: componentAvailability.rsi, earned: rsiRes.score },
+    { key: "sweep", weight: 10, available: componentAvailability.sweep, earned: sweepRes.score },
+    { key: "volume", weight: 15, available: componentAvailability.volume, earned: volumeRes.score },
+    { key: "macro", weight: 15, available: componentAvailability.macro, earned: macroRes.score },
+    { key: "exhaustion", weight: 10, available: componentAvailability.exhaustion, earned: exhaustionRes.score },
+    { key: "srFib", weight: 5, available: componentAvailability.srFib, earned: srFibRes.score },
+    { key: "mtf", weight: 5, available: componentAvailability.mtf, earned: mtfRes.score }
+  ];
+
+  const availableWeight = weighted.filter((r) => r.available).reduce((sum, r) => sum + r.weight, 0);
+  const earnedPoints = weighted.reduce((sum, r) => sum + r.earned, 0);
+  const overallScore = availableWeight > 0 ? Number(((earnedPoints / availableWeight) * 135).toFixed(1)) : 0;
 
   if (overallScore < 0 || overallScore > 135) {
     throw new Error(
@@ -478,36 +648,48 @@ export function calculateCanonicalOpportunityScore(
     );
   }
 
-  // Hard Gate Rule:
-  // 1. overallScore >= 50
-  // 2. priceBreakout === 45 (Price breakout is mandatory; RSI total >= 50 cannot produce signal without price break)
-  const isPriceBreakoutPassed = components.priceBreakout === 45;
-  const isEligible = overallScore >= CANONICAL_ELIGIBILITY_THRESHOLD && isPriceBreakoutPassed;
+  const components: CanonicalScoreComponents = {
+    priceBreakout: priceRes.score,
+    rsiBreakout: rsiRes.breakout.score,
+    rsiDivergence: rsiRes.divergence.score,
+    liquiditySweep: sweepRes.score,
+    volumeChange: volumeRes.score,
+    structure: priceRes.score,
+    rsi: rsiRes.score,
+    volume: volumeRes.score,
+    sweep: sweepRes.score,
+    macro: macroRes.score,
+    exhaustion: exhaustionRes.score,
+    srFib: srFibRes.score,
+    mtf: mtfRes.score
+  };
+
+  // Hard Gate Rule: normalized score >= 68 AND price breakout === 45.
+  const isEligible = overallScore >= CANONICAL_ELIGIBILITY_THRESHOLD && components.priceBreakout === 45;
 
   return {
     overallScore,
     isEligible,
     components,
+    componentWeights: CANONICAL_SCORE_WEIGHTS_B,
+    componentAvailability,
+    naNormalized: true,
+    availableWeight,
+    earnedPoints,
     evidences: {
       priceBreakout: priceRes.evidence,
-      rsiBreakout: rsiBreakRes.evidence,
-      rsiDivergence: rsiDivRes.evidence,
+      rsiBreakout: rsiRes.breakout.evidence,
+      rsiDivergence: rsiRes.divergence.evidence,
       liquiditySweep: sweepRes.evidence,
       volumeChange: volumeRes.evidence,
       structure: priceRes.evidence,
-      rsi: rsiBreakRes.evidence,
+      rsi: rsiRes.evidence,
       volume: volumeRes.evidence,
       sweep: sweepRes.evidence,
-      macro: options?.macroEvidence || {
-        value: { alignedMacroIndices: [], totalChecked: 0 },
-        source: "MACRO_FEED",
-        sourceTime: candidate.ledgerEntry.lastUpdateTime,
-        timeframe: "1d",
-        sourceType: "MACRO_FEED",
-        snapshotId: "macro-zero",
-        calculationVersion: CANONICAL_SCORE_ENGINE_VERSION,
-        status: "VALID"
-      }
+      macro: macroRes.evidence,
+      exhaustion: exhaustionRes.evidence,
+      srFib: srFibRes.evidence,
+      mtf: mtfRes.evidence
     },
     engineVersion: CANONICAL_SCORE_ENGINE_VERSION,
     calculatedAt: Date.now(),

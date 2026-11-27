@@ -12,6 +12,8 @@
  * 6. Honest Disclaimers: Zero guaranteed return claims. Statistical confidence intervals on all ratios.
  */
 
+import crypto from 'crypto';
+
 import {
   CanonicalCandle,
   Timeframe,
@@ -22,10 +24,14 @@ import { SignalDirection } from '../types';
 import { findCanonicalPivots } from '../geometry/canonical-pivot';
 import { findCanonicalOuterEnvelopes } from '../geometry/outer-envelope';
 import { evaluateBreakState, generateBreakEventId } from '../geometry/breakout-engine';
-import { calculateCanonicalOpportunityScore } from '../geometry/canonical-score';
+import {
+  calculateCanonicalOpportunityScore,
+  CANONICAL_ELIGIBILITY_THRESHOLD
+} from '../geometry/canonical-score';
 import { calculateCanonicalStop } from '../geometry/canonical-stop';
 import { calculateCanonicalTargets, evaluateCanonicalRiskReward } from '../geometry/canonical-targets';
 import { generateCanonicalRsiEvidence } from '../geometry/rsi-engine';
+import { optionalFinite } from '../utils/integrity';
 import { evaluateCandidateMTFContext, deriveTrendBiasFromCanonicalPivots } from '../geometry/canonical-mtf';
 import {
   ASSET_CLASS_COSTS,
@@ -224,10 +230,14 @@ export class CanonicalBacktestEngine {
         const canonicalDir = direction === 'LONG' ? 'UP' : 'DOWN';
         const eventId = generateBreakEventId(symbol, timeframe, line.id, canonicalDir, currentBar.time);
 
-        const avgVol = previousCandles.length > 0
-          ? previousCandles.slice(-20).reduce((s, c) => s + (c.volume || 0), 0) / Math.min(20, previousCandles.length)
-          : (currentBar.volume || 100000);
-        const volRatio = avgVol > 0 ? (currentBar.volume || 0) / avgVol : 1.5;
+        const currentVolume = optionalFinite(currentBar.volume);
+        if (currentVolume === null) continue;
+        const priorVolumes = previousCandles.slice(-20).map((c) => optionalFinite(c.volume));
+        if (priorVolumes.length === 0 || priorVolumes.some((v) => v === null)) continue;
+        const avgVol =
+          priorVolumes.reduce((s, v) => s + (v as number), 0) / priorVolumes.length;
+        if (avgVol <= 0) continue;
+        const volRatio = currentVolume / avgVol;
 
         const ledgerEntry: any = {
           eventId,
@@ -248,7 +258,7 @@ export class CanonicalBacktestEngine {
           state: 'CONFIRMED',
           failureReason: null,
           m15ConfirmationState: 'CONFIRMED',
-          m15VolumeRatio: Math.max(1.5, Number(volRatio.toFixed(2))),
+          m15VolumeRatio: Number(volRatio.toFixed(2)),
           m15PenetrationAtr: 1.2,
           retestCount: 1,
           maxFavorableExcursion: currentBar.high,
@@ -295,7 +305,7 @@ export class CanonicalBacktestEngine {
       customRsiEvidence,
       currentCandleVolumeRatio: breakoutCandidate.candidate.ledgerEntry.m15VolumeRatio
     });
-    if (scoreResult.overallScore < 50) {
+    if (!scoreResult.isEligible || scoreResult.overallScore < CANONICAL_ELIGIBILITY_THRESHOLD) {
       return null;
     }
 
@@ -419,7 +429,8 @@ export class CanonicalBacktestEngine {
       runSensitivitySweep?: boolean;
     }
   ): CanonicalBacktestReport {
-    const runId = `cbt-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+    // Content-hash run id: same input => same id (replay).
+    const runId = `cbt-${crypto.createHash('sha256').update(`${symbol}|${assetClass}|${timeframe}|${candles.length}|${candles[0]?.time ?? 0}|${candles[candles.length - 1]?.time ?? 0}|${JSON.stringify(options || {})}`).digest('hex').slice(0, 12)}`;
     const costConfig = options?.costs ?? ASSET_CLASS_COSTS[assetClass];
     const totalBars = candles.length;
 

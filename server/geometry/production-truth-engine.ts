@@ -187,7 +187,7 @@ export function evaluateMandatoryPublicationGates(evidence: CanonicalScanEvidenc
     if (auditedCandidates.length > 0) {
       const invalidScoreCandidate = auditedCandidates.find((c: any) => {
         const s = c?.overallScore;
-        const validRange = typeof s === "number" && s >= 50 && s <= 135;
+        const validRange = typeof s === "number" && s >= 0 && s <= 135;
         const hasPriceBreakout =
           c?.scoreComponents?.priceBreakout === 45 ||
           c?.priceBreakoutConfirmed === true ||

@@ -4,6 +4,13 @@ import { SignalOpportunity, AssetCluster } from '../types';
  * Section 5: Opportunity Clustering & Ranking Engine
  * Groups correlated assets (>0.75 correlation) and selects strongest theme leaders
  */
+export function resolveT2PotentialBonus(item: SignalOpportunity): number {
+  // Missing T2 percentage must not be fabricated as 0%; it simply earns no bonus.
+  const t2 = item?.targets?.t2?.percentage ?? item?.t2RemainingPotentialPct;
+  if (typeof t2 !== 'number' || !Number.isFinite(t2)) return 0;
+  return Math.min(15, (t2 / 10) * 5);
+}
+
 export function clusterAndRankOpportunities(opportunities: SignalOpportunity[]): AssetCluster[] {
   if (opportunities.length === 0) return [];
 
@@ -79,9 +86,7 @@ export function clusterAndRankOpportunities(opportunities: SignalOpportunity[]):
       }
       
       // Getiri Potansiyeli (T2 Hedefine Yüzdesel Mesafe) Skoru (Maks +15 puan)
-      const t2Potential = item.targets.t2.percentage || 0;
-      const potentialBonus = Math.min(15, (t2Potential / 10) * 5); // %30 potansiyelde max 15 puan
-      compositeScore += potentialBonus;
+      compositeScore += resolveT2PotentialBonus(item);
 
       return {
         ...item,

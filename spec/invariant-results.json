@@ -3,21 +3,27 @@
     "id": "SPEC-LOCK",
     "name": "Spec-lock bütünlüğü",
     "status": "PASS",
-    "detail": "hash=df805272a97f0945…"
+    "detail": "hash=983eebff166996ac…"
+  },
+  {
+    "id": "SCORE-B-PRODUCT",
+    "name": "C-13=B product weights + threshold",
+    "status": "PASS",
+    "detail": "weights=[45,30,10,15,15,10,5,5], threshold=68, engine=FAZ_F_SCORE_V3.0_B_NA"
   },
   {
     "id": "FUNNEL-MONOTONIC",
     "name": "Huni monotonluğu (varlık düzeyi)",
     "status": "PASS",
     "detail": "12 varlık, 12 bundle; geçen sayıları monoton.",
-    "evidence": "{\"UNIVERSE\":{\"stage\":\"UNIVERSE\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DATA_READY\":{\"stage\":\"DATA_READY\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"TF_ANALYZED\":{\"stage\":\"TF_ANALYZED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_LINES\":{\"stage\":\"VALID_LINES\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"No valid outer envelope lines satisfied noclip geometry\":7}},\"TOUCH_ARMED\":{\"stage\":\"TOUCH_ARMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"State is FAKEOUT_REJECTED\":2}},\"CONFIRMED\":{\"stage\":\"CONFIRMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Breakout not confirmed on main TF (state: ARMED)\":203,\"Failed type-level validation gate\":30,\"H1 entry confirmation rejected (h1State: INVALID)\":19}},\"SCORE_GTE_50\":{\"stage\":\"SCORE_GTE_50\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Score 45 is below threshold 50\":703}},\"VALID_STOP\":{\"stage\":\"VALID_STOP\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_TARGETS\":{\"stage\":\"VALID_TARGETS\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Insufficient authentic targets found in target pool (1 < 3 required)\":12}},\"T2_REMAINING_POTENTIAL_GTE_10\":{\"stage\":\"T2_REMAINING_POTENTIAL_GTE_10\",\"enteringCount\":12,\"passedCount\":2,\"rejectedCount\":10,\"rejectionHistogram\":{\"T2 remaining potential 4.07% is below 10%\":6,\"T2 remaining potential 4.75% is below 10%\":2,\"T2 remaining potential 1.90% is below 10%\":9,\"T2 remaining potential 1.52% is below 10%\":4,\"T2 remaining potential 0.80% is below 10%\":5,\"T2 remaining potential 2.21% is below 10%\":4,\"T2 remaining potential 4.87% is below 10%\":3,\"T2 remaining potential 6.30% is below 10%\":2,\"T2 remaining potential 1.16% is below 10%\":3,\"T2 remaining potential 0.98% is below 10%\":4,\"T2 remaining potential 2.43% is below 10%\":5,\"T2 remaining potential 1.37% is below 10%\":2,\"T2 remaining potential 4.57% is below 10%\":3,\"T2 remaining potential 2.40% is below 10%\":6,\"T2 remaining potential 0.88% is below 10%\":8,\"T2 remaining potential 8.18% is below 10%\":1,\"T2 remaining potential 3.72% is below 10%\":8,\"T2 remaining potential 4.70% is below 10%\":3,\"T2 remaining potential 0.75% is below 10%\":8,\"T2 remaining potential 2.27% is below 10%\":1,\"T2 remaining potential 1.42% is below 10%\":3,\"T2 remaining potential 1.87% is below 10%\":6,\"T2 remaining potential 2.59% is below 10%\":19,\"T2 remaining potential 6.81% is below 10%\":8,\"T2 remaining potential 6.92% is below 10%\":1,\"T2 remaining potential 2.42% is below 10%\":4,\"T2 remaining potential 3.50% is below 10%\":6,\"T2 remaining potential 1.31% is below 10%\":5,\"T2 remaining potential 3.62% is below 10%\":1,\"T2 remaining potential 1.66% is below 10%\":14,\"T2 remaining potential 0.65% is below 10%\":8,\"T2 remaining potential 2.39% is below 10%\":17}},\"T2_RR_GTE_1_5\":{\"stage\":\"T2_RR_GTE_1_5\",\"enteringCount\":2,\"passedCount\":1,\"rejectedCount\":1,\"rejectionHistogram\":{\"T2 R:R ratio 0.35 is below 1.50\":5,\"T2 R:R ratio 0.24 is below 1.50\":2}},\"MTF_APPROVED\":{\"stage\":\"MTF_APPROVED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DEDUP_CLUSTERED\":{\"stage\":\"DEDUP_CLUSTERED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{\"DEDUP_IDENTICAL_THESIS: Same symbol (AAPL), direction (LONG) and timeframe (4h) duplicate superseded by higher-ranked candidate 46f87e0c61999b8c1155473e8e994ea27245dd411582ffbd7277e639bb688167 (T2 R:R 1.74 vs 1.74)\":8}},\"TOP_10\":{\"stage\":\"TOP_10\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}}}"
+    "evidence": "{\"UNIVERSE\":{\"stage\":\"UNIVERSE\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DATA_READY\":{\"stage\":\"DATA_READY\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"TF_ANALYZED\":{\"stage\":\"TF_ANALYZED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_LINES\":{\"stage\":\"VALID_LINES\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"No valid outer envelope lines satisfied noclip geometry\":7}},\"TOUCH_ARMED\":{\"stage\":\"TOUCH_ARMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"State is FAKEOUT_REJECTED\":6}},\"CONFIRMED\":{\"stage\":\"CONFIRMED\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Breakout not confirmed on main TF (state: ARMED)\":192,\"Failed type-level validation gate\":36,\"H1 entry confirmation rejected (h1State: INVALID)\":19}},\"SCORE_GTE_50\":{\"stage\":\"SCORE_GTE_50\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_STOP\":{\"stage\":\"VALID_STOP\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"VALID_TARGETS\":{\"stage\":\"VALID_TARGETS\",\"enteringCount\":12,\"passedCount\":12,\"rejectedCount\":0,\"rejectionHistogram\":{\"Insufficient authentic targets found in target pool (1 < 3 required)\":12}},\"T2_REMAINING_POTENTIAL_GTE_10\":{\"stage\":\"T2_REMAINING_POTENTIAL_GTE_10\",\"enteringCount\":12,\"passedCount\":6,\"rejectedCount\":6,\"rejectionHistogram\":{\"T2 remaining potential 2.77% is below 10%\":60,\"T2 remaining potential 2.14% is below 10%\":32,\"T2 remaining potential 4.07% is below 10%\":6,\"T2 remaining potential 4.75% is below 10%\":2,\"T2 remaining potential 1.06% is below 10%\":36,\"T2 remaining potential 0.80% is below 10%\":38,\"T2 remaining potential 1.90% is below 10%\":9,\"T2 remaining potential 1.52% is below 10%\":5,\"T2 remaining potential 3.28% is below 10%\":1,\"T2 remaining potential 2.21% is below 10%\":4,\"T2 remaining potential 1.83% is below 10%\":17,\"T2 remaining potential 2.15% is below 10%\":9,\"T2 remaining potential 5.31% is below 10%\":2,\"T2 remaining potential 4.87% is below 10%\":3,\"T2 remaining potential 6.30% is below 10%\":2,\"T2 remaining potential 0.68% is below 10%\":28,\"T2 remaining potential 0.57% is below 10%\":68,\"T2 remaining potential 1.16% is below 10%\":66,\"T2 remaining potential 0.98% is below 10%\":4,\"T2 remaining potential 2.43% is below 10%\":5,\"T2 remaining potential 1.37% is below 10%\":2,\"T2 remaining potential 0.72% is below 10%\":27,\"T2 remaining potential 4.57% is below 10%\":3,\"T2 remaining potential 2.40% is below 10%\":6,\"T2 remaining potential 0.88% is below 10%\":8,\"T2 remaining potential 8.18% is below 10%\":1,\"T2 remaining potential 0.55% is below 10%\":37,\"T2 remaining potential 0.89% is below 10%\":21,\"T2 remaining potential 3.72% is below 10%\":8,\"T2 remaining potential 4.70% is below 10%\":3,\"T2 remaining potential 1.23% is below 10%\":12,\"T2 remaining potential 0.75% is below 10%\":8,\"T2 remaining potential 2.27% is below 10%\":1,\"T2 remaining potential 1.42% is below 10%\":3,\"T2 remaining potential 1.10% is below 10%\":10,\"T2 remaining potential 0.79% is below 10%\":22,\"T2 remaining potential 1.07% is below 10%\":1,\"T2 remaining potential 0.78% is below 10%\":1,\"T2 remaining potential 1.87% is below 10%\":6,\"T2 remaining potential 1.22% is below 10%\":41,\"T2 remaining potential 0.95% is below 10%\":40,\"T2 remaining potential 2.59% is below 10%\":19,\"T2 remaining potential 6.81% is below 10%\":8,\"T2 remaining potential 6.92% is below 10%\":1,\"T2 remaining potential 1.20% is below 10%\":31,\"T2 remaining potential 2.42% is below 10%\":4,\"T2 remaining potential 3.50% is below 10%\":6,\"T2 remaining potential 2.91% is below 10%\":26,\"T2 remaining potential 2.79% is below 10%\":9,\"T2 remaining potential 1.31% is below 10%\":5,\"T2 remaining potential 3.62% is below 10%\":1,\"T2 remaining potential 0.74% is below 10%\":45,\"T2 remaining potential 0.87% is below 10%\":21,\"T2 remaining potential 1.66% is below 10%\":14,\"T2 remaining potential 0.65% is below 10%\":8,\"T2 remaining potential 2.22% is below 10%\":2,\"T2 remaining potential 2.39% is below 10%\":17,\"T2 remaining potential 3.13% is below 10%\":1}},\"T2_RR_GTE_1_5\":{\"stage\":\"T2_RR_GTE_1_5\",\"enteringCount\":6,\"passedCount\":1,\"rejectedCount\":5,\"rejectionHistogram\":{\"T2 R:R ratio 0.60 is below 1.50\":3,\"T2 R:R ratio 0.69 is below 1.50\":1,\"T2 R:R ratio 0.35 is below 1.50\":5,\"T2 R:R ratio 0.24 is below 1.50\":2,\"T2 R:R ratio 0.36 is below 1.50\":1,\"T2 R:R ratio 0.41 is below 1.50\":2}},\"MTF_APPROVED\":{\"stage\":\"MTF_APPROVED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}},\"DEDUP_CLUSTERED\":{\"stage\":\"DEDUP_CLUSTERED\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{\"DEDUP_IDENTICAL_THESIS: Same symbol (AAPL), direction (LONG) and timeframe (4h) duplicate superseded by higher-ranked candidate 46f87e0c61999b8c1155473e8e994ea27245dd411582ffbd7277e639bb688167 (T2 R:R 1.74 vs 1.74)\":8}},\"TOP_10\":{\"stage\":\"TOP_10\",\"enteringCount\":1,\"passedCount\":1,\"rejectedCount\":0,\"rejectionHistogram\":{}}}"
   },
   {
     "id": "PIPELINE-REAL-DATA",
     "name": "Gerçek veri pipeline",
     "status": "PASS",
     "detail": "12 varlık, 12 bundle, 1 eligible, 1 curated; COMPLETED_WITH_OPPORTUNITIES.",
-    "evidence": "AAPL 4h LONG 60"
+    "evidence": "AAPL 4h LONG 135"
   },
   {
     "id": "DIRECTION-CONSISTENCY",
@@ -32,11 +38,25 @@
     "detail": "Stop>0, 3 hedef var, T2>=%10, RR>=1.5."
   },
   {
-    "id": "DETERMINISM",
-    "name": "Determinizm (aynı veri → aynı çıktı)",
+    "id": "SCORE-B-SHADOW",
+    "name": "C-13=B before/after eligible",
     "status": "PASS",
-    "detail": "1 aday imzası birebir aynı.",
-    "evidence": "AAPL|4h|LONG|60|322.2907|358.83|411.9593|431.7823|16.04|1.74"
+    "detail": "productPool=1, beforeSpec68=0, afterB68=1, delta=+1. Eligible azalmadı.",
+    "evidence": "AAPL: oldSpec=60 -> productB=135"
+  },
+  {
+    "id": "LEDGER-INTEGRITY",
+    "name": "Ledger bütünlüğü",
+    "status": "PASS",
+    "detail": "1164 olay; 0 duplicate eventId.",
+    "evidence": ""
+  },
+  {
+    "id": "DETERMINISM",
+    "name": "Determinizm replay (scanId + candidateId)",
+    "status": "PASS",
+    "detail": "scanId eşit; 1 aday imzası birebir aynı.",
+    "evidence": "scanId=scan-4229597042a34cf0; 46f87e0c61999b8c1155473e8e994ea27245dd411582ffbd7277e639bb688167|AAPL|4h|LONG|135|322.2907|358.83|411.9593|431.7823|16.04|1.74"
   },
   {
     "id": "ZERO-OPPORTUNITY-EXPLAIN",
@@ -54,195 +74,9 @@
   {
     "id": "AST-FALLBACK-SCAN",
     "name": "Literal fallback / Math.random AST taraması",
-    "status": "FAIL",
-    "detail": "114 numeric fallback, 3 Math.random, 0 sliced-pivot şüphesi. Tüm bulgular: spec/ast-findings.json",
-    "evidence": "70 dosya tarandı; spec/ast-findings.json"
-  },
-  {
-    "id": "AST-FB-1",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "item.targets.t2.percentage || 0",
-    "file": "server\\agents\\cluster-engine.ts",
-    "line": 82,
-    "evidence": "item.targets.t2.percentage || 0"
-  },
-  {
-    "id": "AST-FB-2",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 112,
-    "evidence": "op.targets?.t2?.rr ?? op.riskRewardRatio ?? 0"
-  },
-  {
-    "id": "AST-FB-3",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "b.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 185,
-    "evidence": "b.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-4",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "a.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 185,
-    "evidence": "a.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-5",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "b.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 186,
-    "evidence": "b.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-6",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "a.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 186,
-    "evidence": "a.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-7",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "b.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 187,
-    "evidence": "b.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-8",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "a.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 187,
-    "evidence": "a.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-9",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "curated[i].curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 237,
-    "evidence": "curated[i].curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-10",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "item.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 247,
-    "evidence": "item.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-11",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 251,
-    "evidence": "item.targets?.t2?.rr || item.targets?.t1?.rr || (item as any).riskRewardRatio || 2.0"
-  },
-  {
-    "id": "AST-FB-12",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 252,
-    "evidence": "weakestMember.targets?.t2?.rr || weakestMember.targets?.t1?.rr || (weakestMember as any).riskRewardRatio || 2.0"
-  },
-  {
-    "id": "AST-FB-13",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "b.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 319,
-    "evidence": "b.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-14",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "a.curatorScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 319,
-    "evidence": "a.curatorScore || 0"
-  },
-  {
-    "id": "AST-FB-15",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "s.overallScore || 0",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 411,
-    "evidence": "s.overallScore || 0"
-  },
-  {
-    "id": "AST-RND-1",
-    "name": "Math.random in product code",
-    "status": "WARN",
-    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-    "file": "server\\agents\\curator-engine.ts",
-    "line": 427
-  },
-  {
-    "id": "AST-FB-16",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "rsiArr[rsiArr.length - 1] || 50",
-    "file": "server\\agents\\market-regime-agent.ts",
-    "line": 129,
-    "evidence": "rsiArr[rsiArr.length - 1] || 50"
-  },
-  {
-    "id": "AST-FB-17",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "b.curatorScore || b.overallScore || 0",
-    "file": "server\\agents\\portfolio-manager.ts",
-    "line": 100,
-    "evidence": "b.curatorScore || b.overallScore || 0"
-  },
-  {
-    "id": "AST-FB-18",
-    "name": "Literal numeric fallback",
-    "status": "FAIL",
-    "detail": "a.curatorScore || a.overallScore || 0",
-    "file": "server\\agents\\portfolio-manager.ts",
-    "line": 100,
-    "evidence": "a.curatorScore || a.overallScore || 0"
-  },
-  {
-    "id": "AST-RND-2",
-    "name": "Math.random in product code",
-    "status": "WARN",
-    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-    "file": "server\\backtest\\canonical-backtest-engine.ts",
-    "line": 422
-  },
-  {
-    "id": "AST-RND-3",
-    "name": "Math.random in product code",
-    "status": "WARN",
-    "detail": "Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.",
-    "file": "server\\geometry\\canonical-scan-pipeline.ts",
-    "line": 184
+    "status": "PASS",
+    "detail": "0 REAL, 0 BENIGN, 0 RANKING, 0 Math.random (0 numeric toplam). Tam liste: spec/ast-findings.json",
+    "evidence": "71 dosya tarandı; spec/ast-findings.json"
   },
   {
     "id": "CALIBRATION-LIVE",
@@ -250,13 +84,6 @@
     "status": "PASS",
     "detail": "resolved=1, brier=0.09, directional=100",
     "evidence": "resolveDuePredictions=1"
-  },
-  {
-    "id": "LEDGER-INTEGRITY",
-    "name": "Ledger bütünlüğü",
-    "status": "PASS",
-    "detail": "1164 olay; 0 duplicate eventId.",
-    "evidence": ""
   },
   {
     "id": "DIST-ENDPOINT",

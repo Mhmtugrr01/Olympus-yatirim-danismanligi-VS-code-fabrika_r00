@@ -1,6 +1,7 @@
 import sqlite3 from 'sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { requireFinite } from './utils/integrity';
 
 export type OlympusEnv = 'production' | 'test' | 'backtest';
 
@@ -506,11 +507,11 @@ export async function insertBreakEventRecord(event: BreakEventLedgerRow): Promis
           event.invalidationPrice,
           event.failureReason,
           event.m15ConfirmationState,
-          event.m15VolumeRatio ?? 0,
-          event.m15PenetrationAtr ?? 0,
-          event.retestCount ?? 0,
-          event.maxFavorableExcursion ?? 0,
-          event.maxAdverseExcursion ?? 0,
+          requireFinite(event.m15VolumeRatio, 'm15VolumeRatio'),
+          requireFinite(event.m15PenetrationAtr, 'm15PenetrationAtr'),
+          requireFinite(event.retestCount, 'retestCount'),
+          requireFinite(event.maxFavorableExcursion, 'maxFavorableExcursion'),
+          requireFinite(event.maxAdverseExcursion, 'maxAdverseExcursion'),
           event.eventPayload
         ]
       );

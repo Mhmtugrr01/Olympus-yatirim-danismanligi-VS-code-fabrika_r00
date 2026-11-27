@@ -354,9 +354,11 @@ export function evaluateCanonicalRiskReward(input: CanonicalRiskRewardInput): Ca
   ) {
     return {
       valid: false,
-      entryPrice: entryPrice || 0,
-      currentPrice: currentPrice || 0,
-      stopPrice: stopPrice || 0,
+      // Invalid result: prices are not used as market values; 0 is an explicit
+      // invalid sentinel, never a silent `|| 0` fallback in a valid result.
+      entryPrice: Number.isFinite(entryPrice) && entryPrice > 0 ? entryPrice : 0,
+      currentPrice: Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : 0,
+      stopPrice: Number.isFinite(stopPrice) && stopPrice > 0 ? stopPrice : 0,
       t1Price: 0,
       t2Price: 0,
       t3Price: 0,

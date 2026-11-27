@@ -62,7 +62,11 @@ import {
 import { findCanonicalPivots } from "./canonical-pivot";
 import { findCanonicalOuterEnvelopes } from "./outer-envelope";
 import { evaluateBreakStateWithLedger } from "./breakout-engine";
-import { calculateCanonicalOpportunityScore } from "./canonical-score";
+import {
+  calculateCanonicalOpportunityScore,
+  CANONICAL_ELIGIBILITY_THRESHOLD
+} from "./canonical-score";
+import { finiteNumber } from "../utils/integrity";
 import { calculateCanonicalStop } from "./canonical-stop";
 import { calculateCanonicalTargets, evaluateCanonicalRiskReward } from "./canonical-targets";
 import {
@@ -160,6 +164,8 @@ export interface CanonicalScanExecutionOptions {
   environment?: "production" | "test";
   scanType?: "PRODUCTION" | "TEST";
   macroEvidence?: any;
+  exhaustionEvidence?: any;
+  srFibEvidence?: any;
   customAtr?: number;
   verificationEvidence?: {
     buildVerified?: boolean;
@@ -181,9 +187,16 @@ export async function executeCanonicalScanPipeline(
   options: CanonicalScanExecutionOptions = {}
 ): Promise<CanonicalScanPipelineResult> {
   const startedAt = Date.now();
-  const scanId = crypto.randomUUID ? crypto.randomUUID() : `scan-${startedAt}-${Math.floor(Math.random() * 100000)}`;
   const environment = options.environment || (process.env.NODE_ENV === "test" || process.env.OLYMPUS_ENV === "test" ? "test" : "production");
   const scanType = options.scanType || (environment === "test" ? "TEST" : "PRODUCTION");
+  const universeFingerprint = universe.map((asset) => {
+    const datasets: any = asset.datasets || {};
+    const firstTf = Object.keys(datasets)[0];
+    const candles = firstTf ? datasets[firstTf] : [];
+    return `${asset.symbol}:${candles?.[0]?.time ?? 0}:${candles?.[candles.length - 1]?.time ?? 0}:${candles?.length ?? 0}`;
+  }).join("|");
+  // Content-hash scan id: same input => same id (replay). Evidence table upserts by scanId.
+  const scanId = `scan-${crypto.createHash("sha256").update(`${environment}|${scanType}|${universeFingerprint}`).digest("hex").slice(0, 16)}`;
 
   const stageAuditTrail: CanonicalCandidateStageRecord[] = [];
   const rejectionHistogram: Record<string, number> = {};
@@ -487,28 +500,39 @@ export async function executeCanonicalScanPipeline(
           continue;
         }
 
-        // Step D: Canonical Opportunity Score (Faz 7)
+        // MTF evidence is needed by the C-13=B score (5p component); the
+        // hard gate is still recorded later in funnel order.
+        const mtfForScore: CandidateMTFContextResult = evaluateCandidateMTFContext(
+          candidate,
+          htfContextMap,
+          asset.m15Candles
+        );
+
+        // Step D: Canonical Opportunity Score (C-13=B)
         const scoreResult: CanonicalOpportunityScore = calculateCanonicalOpportunityScore(candidate, {
-          macroEvidence: options.macroEvidence
+          macroEvidence: options.macroEvidence,
+          exhaustionEvidence: options.exhaustionEvidence,
+          srFibEvidence: options.srFibEvidence,
+          mtfApproved: !mtfForScore.isHardRejected
         });
 
-        if (!scoreResult.isEligible || scoreResult.overallScore < 50) {
+        if (!scoreResult.isEligible) {
           recordStage(
             "SCORE_GTE_50",
             candidateKey,
             symbol,
             tf,
             "REJECTED",
-            `Score ${scoreResult.overallScore} is below threshold 50`,
+            `Score ${scoreResult.overallScore} is below threshold ${CANONICAL_ELIGIBILITY_THRESHOLD} or price breakout gate failed`,
             scoreResult.overallScore,
-            50,
+            CANONICAL_ELIGIBILITY_THRESHOLD,
             [candidate.ledgerEntry.eventId]
           );
           continue;
         }
 
         passedCandidatesByStage.SCORE_GTE_50.push(candidateKey);
-        recordStage("SCORE_GTE_50", candidateKey, symbol, tf, "PASSED", undefined, scoreResult.overallScore, 50, [candidate.ledgerEntry.eventId]);
+        recordStage("SCORE_GTE_50", candidateKey, symbol, tf, "PASSED", undefined, scoreResult.overallScore, CANONICAL_ELIGIBILITY_THRESHOLD, [candidate.ledgerEntry.eventId]);
 
         // Step E: Canonical Stop Calculation (Faz 8)
         const entryPrice = ledgerEntry.confirmedPrice || currentCandle.close;
@@ -572,7 +596,7 @@ export async function executeCanonicalScanPipeline(
         recordStage("T2_RR_GTE_1_5", candidateKey, symbol, tf, "PASSED", undefined, rrEval.t2RiskRewardRatio, 1.5, [ledgerEntry.eventId]);
 
         // Step H: Canonical MTF Context & Hard Rejection (Faz 9)
-        const mtfRes: CandidateMTFContextResult = evaluateCandidateMTFContext(candidate, htfContextMap, asset.m15Candles);
+        const mtfRes: CandidateMTFContextResult = mtfForScore;
 
         if (mtfRes.isHardRejected) {
           recordStage("MTF_APPROVED", candidateKey, symbol, tf, "REJECTED", mtfRes.hardRejectionReason || "Hard rejected by active opposing breakout on higher timeframe", "HARD_REJECTED", "MTF_APPROVED", [ledgerEntry.eventId]);
@@ -897,13 +921,22 @@ export function canonicalOpportunityToSignalOpportunity(
   const volEv = ev.volumeChange?.value || ev.volume?.value || {};
   const macroEv = ev.macro?.value || {};
   const hasPrice = sc?.priceBreakout === 45 || canonical.priceBreakoutConfirmed === true;
-  const hasRsi = (sc?.rsiBreakout ?? 0) > 0 || (sc?.rsiDivergence ?? 0) > 0;
-  const hasSweep = (sc?.liquiditySweep ?? 0) > 0;
-  const rsiValue = Number(rsiEv.rsiValue ?? 0);
+  const rsiComponent = finiteNumber(sc?.rsi);
+  const legacyRsiBreakout = finiteNumber(sc?.rsiBreakout);
+  const legacyRsiDivergence = finiteNumber(sc?.rsiDivergence);
+  const hasRsi =
+    rsiComponent !== null
+      ? rsiComponent > 0
+      : (legacyRsiBreakout !== null && legacyRsiBreakout > 0) ||
+        (legacyRsiDivergence !== null && legacyRsiDivergence > 0);
+  const sweepComponent = finiteNumber(sc?.liquiditySweep);
+  const sweepLevel = finiteNumber(sweepEv.sweptLevel);
+  const sweepWick = finiteNumber(sweepEv.wickPrice);
+  const hasSweep =
+    sweepComponent !== null && sweepComponent > 0 && sweepLevel !== null && sweepWick !== null;
+  const rsiValue = finiteNumber(rsiEv.rsiValue);
   const divergenceType = String(divEv.divergenceType || rsiEv.divergenceType || "NONE");
-  const sweepLevel = Number(sweepEv.sweptLevel ?? 0);
-  const sweepWick = Number(sweepEv.wickPrice ?? 0);
-  const volumeRatio = Number(volEv.volumeRatio ?? 0);
+  const volumeRatio = finiteNumber(volEv.volumeRatio);
   const macroConfirmed = Boolean(macroEv.passed);
   const breakoutLevel = Number(priceEv.confirmedPrice ?? priceEv.piercePrice ?? entry);
 
@@ -983,8 +1016,8 @@ export function canonicalOpportunityToSignalOpportunity(
       },
       sweep: {
         detected: hasSweep,
-        sweptLevel: sweepLevel,
-        sweepWickPrice: sweepWick,
+        sweptLevel: hasSweep ? sweepLevel : 0,
+        sweepWickPrice: hasSweep ? sweepWick : 0,
         type: canonical.direction === "LONG" ? "BULLISH_SWEEP" : "BEARISH_SWEEP",
         sweepTime: Number(ev.liquiditySweep?.sourceTime ?? canonical.confirmedAt ?? canonical.createdAt),
         isMajorEqualSweep: Boolean(sweepEv.isMajorEqualSweep),

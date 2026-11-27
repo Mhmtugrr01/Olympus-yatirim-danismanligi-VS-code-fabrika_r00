@@ -69,6 +69,7 @@ function runTests() {
        points += 10;
     }
     if (macroData.trend === (expectedDir === 'LONG' ? 'BULLISH' : 'BEARISH') ||
+        macroData.change24h !== null &&
         (expectedDir === 'LONG' ? macroData.change24h > 0 : macroData.change24h < 0)) {
        points += 2; 
     }

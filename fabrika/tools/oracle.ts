@@ -14,6 +14,8 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { spawn, execSync } from 'node:child_process';
 import * as ts from 'typescript';
+// @ts-ignore - plain ESM classifier shared with fabrika/tools/triage.mjs
+import { classifyExpression } from './triage-classifier.mjs';
 
 import { getAssetUniverse } from '../../server/market-data';
 import { buildAssetCandleBundle } from '../../server/agents/orchestrator';
@@ -21,7 +23,12 @@ import {
   executeCanonicalScanPipeline,
   canonicalOpportunityToSignalOpportunity
 } from '../../server/geometry/canonical-scan-pipeline';
-import { allAsync, runAsync } from '../../server/sqlite-db';
+import {
+  CANONICAL_SCORE_WEIGHTS_B,
+  CANONICAL_ELIGIBILITY_THRESHOLD,
+  CANONICAL_SCORE_ENGINE_VERSION
+} from '../../server/geometry/canonical-score';
+import { allAsync, runAsync, clearBreakEventLedger } from '../../server/sqlite-db';
 import { saveSignals } from '../../server/signal-db';
 import {
   appendRecord,
@@ -32,6 +39,7 @@ import {
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const SPEC = path.join(ROOT, 'spec');
 const FULL = process.argv.includes('--full');
+const AST_ONLY = process.argv.includes('--ast-only');
 
 type Rule = {
   id: string;
@@ -80,8 +88,8 @@ const RULES: Rule[] = [
   { id: 'SCORE-001', source: 'sahip D-01', rule: 'Kilit skor ölçeği 135; UI’da normalize edilir.', predicate: 'score.scale===135 && score.display==="NORMALIZED"', decision: 'D-01', conflicts: ['C-01','C-16'] },
   { id: 'SCORE-002', source: 'sahip D-02', rule: 'Fırsat eşiği 68/135.', predicate: 'score.threshold===68', decision: 'D-02', conflicts: ['C-02'] },
   { id: 'SCORE-003', source: 'sahip D-01', rule: 'Normalizasyon yalnız gösterim; karar 135 üzerinden.', predicate: 'score.decisionBasis===135' },
-  { id: 'SCORE-004', source: 'R03 çekirdek', rule: 'Bileşenler: fiyat 45, RSI kırılımı 40, RSI uyumsuzluğu 25, sweep 10, hacim 15.', predicate: 'score.components===[45,40,25,10,15]' },
-  { id: 'SCORE-005', source: 'r04 §13 vs R03', rule: 'Makro/tükeniş/S-R/MTF ağırlıkları 135 içinde tanımlı değil.', predicate: 'score.macroWeight!==undefined', status: 'UNRESOLVED', conflicts: ['C-13'] },
+  { id: 'SCORE-004', source: 'sahip D-13 (C-13=B)', rule: 'Bileşenler: fiyat 45, RSI 30, sweep 10, hacim 15, makro 15, tükeniş 10, S/R+Fib 5, MTF 5.', predicate: 'score.components===[45,30,10,15,15,10,5,5]', decision: 'D-13' },
+  { id: 'SCORE-005', source: 'sahip D-13', rule: 'N/A bileşen ağırlıktan düşülür; kalan ağırlıklar üzerinden 135’e normalize edilir.', predicate: 'score.naNormalized===true && score.decisionBasis===135', decision: 'D-13' },
   { id: 'TARGET-001', source: 'r04 §3.4', rule: 'T1/T2/T3 yapısal seviyelerden; sabit R yalnız fallback.', predicate: 'targets.source==="STRUCTURAL"' },
   { id: 'TARGET-002', source: 'sahip D-02 / r04 §4.2', rule: 'T2 kalan potansiyel >= %10.', predicate: 'eligibility.t2RemainingPct>=10', decision: 'D-02', conflicts: ['C-14'] },
   { id: 'TARGET-003', source: 'r04 §4.2', rule: 'T2 R:R >= 1.5.', predicate: 'eligibility.t2RR>=1.5' },
@@ -118,7 +126,8 @@ const DECISIONS: Decision[] = [
   { id: 'D-09', text: 'Lookback 1500/1000/500/500/250', resolves: ['C-05'] },
   { id: 'D-10', text: 'BIST varsayılan kapalı + toggle', resolves: ['C-09'] },
   { id: 'D-11', text: 'Altın + gümüş + Brent + WTI', resolves: ['C-10'] },
-  { id: 'D-12', text: 'Destek kırılması = ÇIKIŞ (short sinyal değil)', resolves: ['C-11'] }
+  { id: 'D-12', text: 'Destek kırılması = ÇIKIŞ (short sinyal değil)', resolves: ['C-11'] },
+  { id: 'D-13', text: 'C-13=B: 45/30/10/15/15/10/5/5; N/A ağırlığı düş, kalan üzerinden 135’e normalize et', resolves: ['C-13'] }
 ];
 
 const CONFLICTS: Conflict[] = [
@@ -134,7 +143,7 @@ const CONFLICTS: Conflict[] = [
   { id: 'C-10', title: 'Yalnız altın vs 4 emtia', rules: ['UNIV-005'], decision: 'D-11', status: 'RESOLVED', note: 'Altın+gümüş+Brent+WTI.' },
   { id: 'C-11', title: 'Destek kırılması short vs çıkış', rules: ['PORT-002'], decision: 'D-12', status: 'RESOLVED', note: 'Çıkış.' },
   { id: 'C-12', title: '%90 doğruluk vaadi vs doğruluk vaadi yasağı', rules: ['CEO-002'], decision: null, status: 'RESOLVED_BY_POLICY', note: 'r04 kırmızı çizgisi: vaat yok; kalibrasyon var.' },
-  { id: 'C-13', title: 'Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0', rules: ['SCORE-004', 'SCORE-005'], decision: null, status: 'OPEN', note: '135 bileşen tablosunda bu kalemlerin ağırlığı tanımsız; sahip kararı gerekli.' },
+  { id: 'C-13', title: 'Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0', rules: ['SCORE-004', 'SCORE-005'], decision: 'D-13', status: 'RESOLVED', note: 'B ağırlıkları kilit: 45/30/10/15/15/10/5/5; N/A bileşen düşülüp kalan üzerinden 135’e normalize.' },
   { id: 'C-14', title: 'T2 vs T3 %10 filtresi', rules: ['TARGET-002'], decision: 'D-02', status: 'RESOLVED', note: 'T2 kalan potansiyel.' },
   { id: 'C-15', title: 'Sabit R vs yapısal hedefler', rules: ['TARGET-001'], decision: null, status: 'RESOLVED_BY_POLICY', note: 'r04 §3.4: yapısal; sabit R yalnız fallback.' },
   { id: 'C-16', title: 'Normalize 100 vs 135', rules: ['SCORE-001'], decision: 'D-01', status: 'RESOLVED', note: 'Gösterim normalizasyonu.' },
@@ -251,7 +260,9 @@ function astScan(): Result[] {
   let fallbacks = 0;
   let randoms = 0;
   let indexSuspicions = 0;
-  const maxRows = 18;
+  let realFallbacks = 0;
+  let benignFallbacks = 0;
+  let rankingFallbacks = 0;
   const allFindings: any[] = [];
 
   for (const file of files) {
@@ -271,24 +282,20 @@ function astScan(): Result[] {
           if (bad) {
             fallbacks++;
             const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            const expression = node.getText(sf).slice(0, 240);
+            const cls = classifyExpression(expression);
+            if (cls.class === 'REAL') realFallbacks++;
+            else if (cls.class === 'BENIGN') benignFallbacks++;
+            else if (cls.class === 'RANKING') rankingFallbacks++;
             allFindings.push({
               id: `AST-FB-${fallbacks}`,
               type: 'numeric-fallback',
               file: rel,
               line: line + 1,
-              expression: node.getText(sf).slice(0, 240)
+              expression,
+              class: cls.class,
+              reason: cls.reason
             });
-            if (fallbacks <= maxRows) {
-              results.push(
-                result(
-                  `AST-FB-${fallbacks}`,
-                  'Literal numeric fallback',
-                  'FAIL',
-                  `${left} ${node.operatorToken.getText(sf)} ${node.right.getText(sf)}`,
-                  { file: rel, line: line + 1, evidence: node.getText(sf).slice(0, 180) }
-                )
-              );
-            }
           }
         }
       }
@@ -305,16 +312,10 @@ function astScan(): Result[] {
             type: 'math-random',
             file: rel,
             line: line + 1,
-            expression: 'Math.random'
+            expression: 'Math.random',
+            class: 'REAL',
+            reason: 'Non-deterministic Math.random in product code; replay cannot reproduce it.'
           });
-          if (randoms <= 10) {
-            results.push(
-              result(`AST-RND-${randoms}`, 'Math.random in product code', 'WARN', 'Deterministik çekirdek dışı olabilir; bağlam denetlenmeli.', {
-                file: rel,
-                line: line + 1
-              })
-            );
-          }
         }
       }
 
@@ -351,6 +352,9 @@ function astScan(): Result[] {
         generatedAt: new Date().toISOString(),
         filesScanned: files.length,
         numericFallbacks: fallbacks,
+        realFallbacks,
+        benignFallbacks,
+        rankingFallbacks,
         mathRandom: randoms,
         slicedPivots: indexSuspicions,
         findings: allFindings
@@ -365,8 +369,8 @@ function astScan(): Result[] {
     result(
       'AST-FALLBACK-SCAN',
       'Literal fallback / Math.random AST taraması',
-      fallbacks > 0 ? 'FAIL' : 'PASS',
-      `${fallbacks} numeric fallback, ${randoms} Math.random, ${indexSuspicions} sliced-pivot şüphesi. Tüm bulgular: spec/ast-findings.json`,
+      realFallbacks > 0 || randoms > 0 ? 'FAIL' : 'PASS',
+      `${realFallbacks} REAL, ${benignFallbacks} BENIGN, ${rankingFallbacks} RANKING, ${randoms} Math.random (${fallbacks} numeric toplam). Tam liste: spec/ast-findings.json`,
       { evidence: `${files.length} dosya tarandı; spec/ast-findings.json` }
     )
   );
@@ -384,6 +388,7 @@ function astScan(): Result[] {
 async function realPipeline(assetsCount: number): Promise<{
   results: Result[];
   bundles: any[];
+  candidates: any[];
   candidate: any | null;
   durationMs: number;
 }> {
@@ -407,7 +412,7 @@ async function realPipeline(assetsCount: number): Promise<{
     res = await executeCanonicalScanPipeline(bundles, { environment: 'test', scanType: 'TEST' });
   } catch (err: any) {
     out.push(result('FUNNEL-MONOTONIC', 'Huni monotonluğu', 'FAIL', `Pipeline threw: ${err?.message || err}`));
-    return { results: out, bundles, candidate: null, durationMs: Date.now() - started };
+    return { results: out, bundles, candidates: [], candidate: null, durationMs: Date.now() - started };
   }
 
   const stages = res.stageSummaries as any;
@@ -475,7 +480,60 @@ async function realPipeline(assetsCount: number): Promise<{
   );
 
   const candidate = candidates[0] || null;
-  return { results: out, bundles, candidate, durationMs: Date.now() - started };
+  return { results: out, bundles, candidates, candidate, durationMs: Date.now() - started };
+}
+
+function scoreBProductCheck(): Result {
+  const weightsOk =
+    JSON.stringify(CANONICAL_SCORE_WEIGHTS_B) === JSON.stringify([45, 30, 10, 15, 15, 10, 5, 5]);
+  const thresholdOk = CANONICAL_ELIGIBILITY_THRESHOLD === 68;
+  return result(
+    'SCORE-B-PRODUCT',
+    'C-13=B product weights + threshold',
+    weightsOk && thresholdOk ? 'PASS' : 'FAIL',
+    `weights=${JSON.stringify(CANONICAL_SCORE_WEIGHTS_B)}, threshold=${CANONICAL_ELIGIBILITY_THRESHOLD}, engine=${CANONICAL_SCORE_ENGINE_VERSION}`
+  );
+}
+
+function scoreBShadow(candidates: any[]): Result {
+  if (!candidates || candidates.length === 0) {
+    return result('SCORE-B-SHADOW', 'C-13=B before/after eligible', 'SKIP', 'Aday yok.');
+  }
+
+  // Old spec (pre-C-13) was 45/40/25/10/15 with threshold 68. The product is
+  // now B (N/A normalized). This reports the same-pool before/after.
+  const oldSpecScore = (c: any): number => {
+    const sc = c.scoreComponents || {};
+    const parts = [
+      sc.priceBreakout,
+      sc.rsiBreakout,
+      sc.rsiDivergence,
+      sc.liquiditySweep,
+      sc.volumeChange
+    ].map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0));
+    return parts.reduce((sum, v) => sum + v, 0);
+  };
+
+  const productPool = candidates.length;
+  const beforeSpec = candidates.filter((c) => oldSpecScore(c) >= 68).length;
+  const afterB = candidates.filter(
+    (c) => Number.isFinite(Number(c.overallScore)) && Number(c.overallScore) >= 68
+  ).length;
+  const delta = afterB - beforeSpec;
+  const red = delta < 0;
+
+  return result(
+    'SCORE-B-SHADOW',
+    'C-13=B before/after eligible',
+    red ? 'FAIL' : 'PASS',
+    `productPool=${productPool}, beforeSpec68=${beforeSpec}, afterB68=${afterB}, delta=${delta >= 0 ? '+' : ''}${delta}. ${red ? 'RED: eligible azaldı.' : 'Eligible azalmadı.'}`,
+    {
+      evidence: candidates
+        .slice(0, 4)
+        .map((c) => `${c.symbol}: oldSpec=${oldSpecScore(c)} -> productB=${c.overallScore}`)
+        .join(' ; ')
+    }
+  );
 }
 
 async function determinism(bundles: any[]): Promise<Result> {
@@ -483,19 +541,30 @@ async function determinism(bundles: any[]): Promise<Result> {
     return result('DETERMINISM', 'Determinizm', 'SKIP', 'Bundle yok.');
   }
   try {
+    // Replay from a clean ledger so the second run starts from the same state.
+    await clearBreakEventLedger();
     const a = await executeCanonicalScanPipeline(bundles, { environment: 'test', scanType: 'TEST' });
+    await clearBreakEventLedger();
     const b = await executeCanonicalScanPipeline(bundles, { environment: 'test', scanType: 'TEST' });
     const sig = (r: any) =>
       (r.eligibleCandidates || [])
-        .map((c: any) => `${c.symbol}|${c.timeframe}|${c.direction}|${c.overallScore}|${c.stopPrice}|${c.t1Price}|${c.t2Price}|${c.t3Price}|${c.t2RemainingPotentialPct}|${c.t2RiskRewardRatio}`)
+        .map((c: any) => `${c.candidateId}|${c.symbol}|${c.timeframe}|${c.direction}|${c.overallScore}|${c.stopPrice}|${c.t1Price}|${c.t2Price}|${c.t3Price}|${c.t2RemainingPotentialPct}|${c.t2RiskRewardRatio}`)
         .sort();
-    const same = JSON.stringify(sig(a)) === JSON.stringify(sig(b));
+    const sameScan = a.scanId === b.scanId;
+    const sameCandidates = JSON.stringify(sig(a)) === JSON.stringify(sig(b));
+    const same = sameScan && sameCandidates;
     return result(
       'DETERMINISM',
-      'Determinizm (aynı veri → aynı çıktı)',
+      'Determinizm replay (scanId + candidateId)',
       same ? 'PASS' : 'FAIL',
-      same ? `${sig(a).length} aday imzası birebir aynı.` : 'İki koşu farklı aday imzası üretti.',
-      { evidence: same ? sig(a).slice(0, 3).join(' ; ') : `${sig(a).join(' ; ')} != ${sig(b).join(' ; ')}` }
+      same
+        ? `scanId eşit; ${sig(a).length} aday imzası birebir aynı.`
+        : `scanId ${sameScan ? 'eşit' : 'farklı'}; aday imzaları ${sameCandidates ? 'aynı' : 'farklı'}.`,
+      {
+        evidence: same
+          ? `scanId=${a.scanId}; ${sig(a).slice(0, 2).join(' ; ')}`
+          : `scanIdA=${a.scanId}; scanIdB=${b.scanId}; ${sig(a).join(' ; ')} != ${sig(b).join(' ; ')}`
+      }
     );
   } catch (err: any) {
     return result('DETERMINISM', 'Determinizm', 'FAIL', `Pipeline threw: ${err?.message || err}`);
@@ -814,7 +883,7 @@ function specLockCheck(expectedHash: string): Result {
   }
 }
 
-function writeResults(results: Result[], hash: string): {
+function writeResults(results: Result[], hash: string, persist = true): {
   fail: number;
   pass: number;
   skip: number;
@@ -827,6 +896,11 @@ function writeResults(results: Result[], hash: string): {
   const skip = results.filter((r) => r.status === 'SKIP').length;
   const warn = results.filter((r) => r.status === 'WARN').length;
   const unresolved = results.filter((r) => r.status === 'UNRESOLVED').length;
+
+  // Fast batch mode: report only, never overwrite the full oracle artifacts.
+  if (!persist) {
+    return { fail, pass, skip, warn, unresolved, complete: false };
+  }
 
   fs.writeFileSync(path.join(SPEC, 'invariant-results.json'), JSON.stringify(results, null, 2), 'utf8');
   const md = [
@@ -863,8 +937,15 @@ function writeResults(results: Result[], hash: string): {
       evidence: r.detail,
       file: r.file || null,
       line: r.line || null,
+      approvalRequired: r.id === 'FUNNEL-FULL-UNIVERSE' ? true : undefined,
       nextAction:
-        r.status === 'FAIL'
+        r.id === 'FUNNEL-FULL-UNIVERSE'
+          ? 'Export the corporate root/intermediate CA as Base64 X.509 from Windows Certificates (Trusted Root), convert to PEM, set NODE_EXTRA_CA_CERTS=C:\\certs\\corporate-root.pem, then run --full. Do not hardcode the cert.'
+          : r.id === 'AST-FALLBACK-SCAN'
+          ? 'Fix every REAL in spec/ast-findings.json; BENIGN/RANKING need reasons; rerun --ast-only until REAL=0.'
+          : String(r.id).startsWith('AST-')
+          ? 'Triage: spec/AST-TRIAGE.md. Yalnız REAL satırını düzelt; BENIGN gerekçeli whitelist; RANKING doğrulanmış girdi ister.'
+          : r.status === 'FAIL'
           ? 'Ürün düzeltmesini ayrı dilimde yap; bu oracle diliminde ürün kodu değiştirilmedi.'
           : r.status === 'SKIP'
           ? 'Ortam/veri erişimi sağlanınca yeniden çalıştır.'
@@ -896,9 +977,13 @@ function writeResults(results: Result[], hash: string): {
           openIds.add(item.id);
         }
       }
+      // Owner questions are derived from OPEN conflicts only. A resolved
+      // conflict (e.g. Q-C-13 after D-13) must not be inherited.
       const qIds = new Set(unresolvedQuestions.map((q) => q.id));
       for (const q of prev.ownerQuestions || []) {
-        if (!qIds.has(q.id) && /^Q-C-13$/.test(String(q.id))) {
+        if (qIds.has(q.id)) continue;
+        const conflict = CONFLICTS.find((c) => `Q-${c.id}` === String(q.id));
+        if (conflict?.status === 'OPEN') {
           unresolvedQuestions.push(q);
           qIds.add(q.id);
         }
@@ -926,15 +1011,25 @@ async function main() {
   const results: Result[] = [];
 
   results.push(specLockCheck(hash));
+  results.push(scoreBProductCheck());
+
+  if (AST_ONLY) {
+    results.push(...astScan());
+    const summary = writeResults(results, hash, false);
+    console.log('ORACLE_AST_SUMMARY ' + JSON.stringify(summary));
+    process.exit(summary.fail > 0 ? 1 : 0);
+  }
 
   // Real-data canonical pipeline (12 US stocks; full universe only with --full).
   const real = await realPipeline(FULL ? 400 : 12);
   results.push(...real.results);
+  results.push(scoreBShadow(real.candidates));
+  // Ledger integrity is measured before the replay clears the ledger.
+  results.push(await ledgerCheck());
   results.push(await determinism(real.bundles));
   results.push(await zeroExplainability());
   results.push(...astScan());
   results.push(await calibrationCheck());
-  results.push(await ledgerCheck());
   results.push(...(await endpointAndChartV2(real.candidate)));
 
   results.push(

@@ -8,6 +8,7 @@
 
 import crypto from 'crypto';
 import { z } from 'zod';
+import { CANONICAL_ELIGIBILITY_THRESHOLD } from '../geometry/canonical-score';
 import { getGenAI, generateWithRetry } from '../utils/zod-helper';
 import { getCandles, pointEvidence, type Candle } from './data';
 import type {
@@ -201,7 +202,9 @@ function buildDecision(
     .sort((a, b) => (a.curatorRank || 99) - (b.curatorRank || 99));
   const approvedSymbols = curated
     .filter((s) => isReady(String(s.assetType)))
-    .filter((s) => Number.isFinite(s.overallScore) && s.overallScore >= 50)
+    .filter(
+      (s) => Number.isFinite(s.overallScore) && s.overallScore >= CANONICAL_ELIGIBILITY_THRESHOLD
+    )
     .slice(0, 10)
     .map((s) => s.symbol);
 

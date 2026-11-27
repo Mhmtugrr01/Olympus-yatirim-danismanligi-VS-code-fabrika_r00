@@ -58,6 +58,7 @@ import {
   HigherTimeframeContext,
   CandidateMTFContextResult
 } from "./types";
+import { requireFinite } from "../utils/integrity";
 import { findCanonicalPivots } from "./canonical-pivot";
 import { findCanonicalOuterEnvelopes } from "./outer-envelope";
 import { evaluateBreakStateWithLedger } from "./breakout-engine";
@@ -434,8 +435,8 @@ export function evaluateCandidateMTFContext(
   const m15VerificationProof = {
     isAuthenticM15,
     m15Status: ledgerEntry.m15ConfirmationState,
-    m15VolumeRatio: ledgerEntry.m15VolumeRatio ?? 0,
-    m15PenetrationAtr: ledgerEntry.m15PenetrationAtr ?? 0,
+    m15VolumeRatio: requireFinite(ledgerEntry.m15VolumeRatio, 'm15VolumeRatio'),
+    m15PenetrationAtr: requireFinite(ledgerEntry.m15PenetrationAtr, 'm15PenetrationAtr'),
     m15CandleCount: m15Count,
     isSubstitutedByOtherTf: false as const
   };

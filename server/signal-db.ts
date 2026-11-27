@@ -2,6 +2,7 @@ import { sendTelegramNotification, sendTelegramSignalUpgrade, sendTelegramTrimEx
 import { SignalOpportunity, TrackedPerformance, FunnelStatistics, SignalStatus, RotationEvent, RejectedSignalRecord } from './types';
 import { runAsync, allAsync } from './sqlite-db';
 import { D, formatDec } from './utils/math';
+import { optionalFinite, requireFinite } from './utils/integrity';
 import { v4 as uuidv4 } from 'uuid';
 
 export function normalizeSymbol(sym: string): string {
@@ -502,8 +503,15 @@ export async function saveSignals(newSignals: SignalOpportunity[]) {
         if (existingOpenForSymbol.direction !== s.direction) {
           // CONFLICTING DIRECTION (Bölüm 12.1): Aktif pozisyon anlık piyasa fiyatından kapatılır (CLOSED_BY_REVERSAL)
           // Kapanış PnL/R'si Bölüm 11.4 hassas matematikle hesaplanıp tarihçeye gömülür.
-          const entry = existingOpenForSymbol.initialPrice || existingOpenForSymbol.entryZone?.currentPrice || 0;
-          const exit = s.entryZone?.currentPrice || s.currentPrice || 0;
+          const entry = requireFinite(
+            optionalFinite(existingOpenForSymbol.initialPrice) ??
+              optionalFinite(existingOpenForSymbol.entryZone?.currentPrice),
+            `${existingOpenForSymbol.symbol} reversal entry`
+          );
+          const exit = requireFinite(
+            optionalFinite(s.entryZone?.currentPrice) ?? optionalFinite(s.currentPrice),
+            `${s.symbol} reversal exit`
+          );
           const sl = existingOpenForSymbol.invalidationLevel;
           const riskDistance = Math.abs(entry - sl);
           let realRR = 0;
@@ -562,17 +570,27 @@ export async function saveSignals(newSignals: SignalOpportunity[]) {
             const frozenPreviousSnapshot: SignalOpportunity = JSON.parse(JSON.stringify(existingOpenForSymbol));
 
             // ADIM 2: Delta Denetimi (Mikro fiyat titreşimlerinde spam engelleme)
-            const oldSL = frozenPreviousSnapshot.invalidationLevel || 0;
-            const newSL = s.invalidationLevel || 0;
-            const slDiffRatio = oldSL > 0 ? Math.abs(newSL - oldSL) / oldSL : 0;
-            const scoreDiff = (s.overallScore || 0) - (frozenPreviousSnapshot.overallScore || 0);
+            const oldSL = optionalFinite(frozenPreviousSnapshot.invalidationLevel);
+            const newSL = optionalFinite(s.invalidationLevel);
+            const scoreOld = optionalFinite(frozenPreviousSnapshot.overallScore);
+            const scoreNew = optionalFinite(s.overallScore);
+            const oldEntryMin = optionalFinite(frozenPreviousSnapshot.entryZone?.min);
+            const newEntryMin = optionalFinite(s.entryZone?.min);
+            const slDiffRatio =
+              oldSL !== null && newSL !== null && oldSL > 0
+                ? Math.abs(newSL - oldSL) / oldSL
+                : null;
+            const scoreDiff =
+              scoreOld !== null && scoreNew !== null ? scoreNew - scoreOld : null;
+            const entryDiffRatio =
+              oldEntryMin !== null && newEntryMin !== null && oldEntryMin > 0
+                ? Math.abs(newEntryMin - oldEntryMin) / oldEntryMin
+                : null;
 
-            // Entry zone delta denetimi
-            const oldEntryMin = frozenPreviousSnapshot.entryZone?.min || 0;
-            const newEntryMin = s.entryZone?.min || 0;
-            const entryDiffRatio = oldEntryMin > 0 ? Math.abs(newEntryMin - oldEntryMin) / oldEntryMin : 0;
-
-            const isMeaningfulUpgrade = slDiffRatio >= 0.005 || scoreDiff >= 2 || entryDiffRatio >= 0.01;
+            const isMeaningfulUpgrade =
+              (slDiffRatio !== null && slDiffRatio >= 0.005) ||
+              (scoreDiff !== null && scoreDiff >= 2) ||
+              (entryDiffRatio !== null && entryDiffRatio >= 0.01);
 
             if (!isMeaningfulUpgrade) {
               // Yalnızca anlık fiyat güncellemesi yap, UPGRADED olayı tetikleme
@@ -588,21 +606,28 @@ export async function saveSignals(newSignals: SignalOpportunity[]) {
               if (s.curatorScore !== undefined) existingOpenForSymbol.curatorScore = s.curatorScore;
               if (s.curatedAt !== undefined) existingOpenForSymbol.curatedAt = s.curatedAt;
               existingOpenForSymbol.updatedAt = Date.now();
-              console.log(`[Signal DB] ℹ️ ${s.symbol} için aynı yönlü sinyalde anlamlı yapısal delta yok (SL Δ: ${(slDiffRatio * 100).toFixed(2)}%, Skor Δ: +${scoreDiff}). Sadece fiyat güncellendi, UPGRADED atlandı.`);
+              const slText = slDiffRatio === null ? 'N/A' : `${(slDiffRatio * 100).toFixed(2)}%`;
+              const scoreText = scoreDiff === null ? 'N/A' : `+${scoreDiff}`;
+              console.log(`[Signal DB] ℹ️ ${s.symbol} için aynı yönlü sinyalde anlamlı yapısal delta yok (SL Δ: ${slText}, Skor Δ: ${scoreText}). Sadece fiyat güncellendi, UPGRADED atlandı.`);
             } else {
               // Anlamlı güncelleme onaylandı (Bölüm 12.1 Upgrade)
               // Stop mesafesi ve risk bütçesi hassas matematikle denetlenir
-              const entryPrice = existingOpenForSymbol.initialPrice || existingOpenForSymbol.entryZone?.currentPrice || 0;
-              const oldStopDist = Math.abs(entryPrice - oldSL);
-              const newStopDist = Math.abs(entryPrice - newSL);
+              const entryPrice = optionalFinite(
+                optionalFinite(existingOpenForSymbol.initialPrice) ??
+                  optionalFinite(existingOpenForSymbol.entryZone?.currentPrice)
+              );
 
               let riskAdjustmentNotice = '';
-              if (oldStopDist > 0 && newStopDist > oldStopDist) {
-                const distChangePct = formatDec(D(newStopDist).minus(oldStopDist).div(oldStopDist).mul(100));
-                riskAdjustmentNotice = `Stop mesafesi %${distChangePct} genişledi. Risk bütçesi korundu, pozisyon büyüklüğü (notional) küçültülmelidir.`;
-              } else if (oldStopDist > 0 && newStopDist < oldStopDist) {
-                const distChangePct = formatDec(D(oldStopDist).minus(newStopDist).div(oldStopDist).mul(100));
-                riskAdjustmentNotice = `Stop mesafesi %${distChangePct} daraldı (Yapısal trailing koruması).`;
+              if (entryPrice !== null && oldSL !== null && newSL !== null) {
+                const oldStopDist = Math.abs(entryPrice - oldSL);
+                const newStopDist = Math.abs(entryPrice - newSL);
+                if (oldStopDist > 0 && newStopDist > oldStopDist) {
+                  const distChangePct = formatDec(D(newStopDist).minus(oldStopDist).div(oldStopDist).mul(100));
+                  riskAdjustmentNotice = `Stop mesafesi %${distChangePct} genişledi. Risk bütçesi korundu, pozisyon büyüklüğü (notional) küçültülmelidir.`;
+                } else if (oldStopDist > 0 && newStopDist < oldStopDist) {
+                  const distChangePct = formatDec(D(oldStopDist).minus(newStopDist).div(oldStopDist).mul(100));
+                  riskAdjustmentNotice = `Stop mesafesi %${distChangePct} daraldı (Yapısal trailing koruması).`;
+                }
               }
 
               const upgradeReason = (s.quantProof as any)?.choch?.reason || `Yeni ${s.primaryTimeframe || '4H'} teyit tespit edildi (Skor: %${s.overallScore}, Önceki: %${existingOpenForSymbol.overallScore})`;

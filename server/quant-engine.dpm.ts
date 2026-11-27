@@ -1,6 +1,7 @@
 import { Candle } from './types';
 import { findOperativeTrendlines, Trendline } from './trendline-solver';
 import { getSingleWilderATR } from './utils/math';
+import { optionalFinite } from './utils/integrity';
 
 export interface DPMExitResult {
   shouldReduceWeight: boolean;
@@ -55,14 +56,18 @@ export function evaluatePullbackVsReversal(
     criteriaMet++;
   }
 
-  // 3. Break volume > 1.2x 20-bar average
+  // 3. Break volume > 1.2x 20-bar average. Missing volume is not 0.
   let c3 = false;
   const volWindow = candles4H.slice(-21, -1);
-  const avgVol = volWindow.reduce((s, c) => s + (c.volume || 0), 0) / Math.max(1, volWindow.length);
-  const breakVol = last4H.volume || 0;
-  if (avgVol > 0 && breakVol >= avgVol * 1.2) {
-    c3 = true;
-    criteriaMet++;
+  const volValues = volWindow.map((c) => optionalFinite(c.volume));
+  const breakVol = optionalFinite(last4H.volume);
+  if (breakVol !== null && volValues.length > 0 && !volValues.some((v) => v === null)) {
+    const avgVol =
+      volValues.reduce((s, v) => s + (v as number), 0) / volValues.length;
+    if (avgVol > 0 && breakVol >= avgVol * 1.2) {
+      c3 = true;
+      criteriaMet++;
+    }
   }
 
   // 4. Retracement to broken level did not exceed broken level by > 0.5x ATR

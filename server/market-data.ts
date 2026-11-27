@@ -63,6 +63,7 @@ export async function fetchWithBackoff<T>(fn: () => Promise<T>, retries = 3): Pr
   throw new Error("Max retries exceeded for API call");
 }
 import { AssetType, Candle, MacroSnapshot } from './types';
+import { finiteNumber } from './utils/integrity';
 
 
 export interface AssetDefinition {
@@ -506,14 +507,21 @@ async function fetchYahooKlines(symbol: string, timeframe: '1w' | '1d' | '4h' | 
 
     if (!result || !result.quotes || result.quotes.length === 0) return null;
 
-    let candles: Candle[] = result.quotes.map((item: any) => ({
-      time: new Date(item.date).getTime(),
-      open: item.open || item.close || 0,
-      high: item.high || item.close || 0,
-      low: item.low || item.close || 0,
-      close: item.close || 0,
-      volume: item.volume || 0
-    })).filter((c: Candle) => c.close > 0);
+    let candles: Candle[] = result.quotes
+      .filter(
+        (item: any) =>
+          ['open', 'high', 'low', 'close', 'volume'].every((k) =>
+            Number.isFinite(Number(item[k]))
+          ) && Number(item.close) > 0
+      )
+      .map((item: any) => ({
+        time: new Date(item.date).getTime(),
+        open: Number(item.open),
+        high: Number(item.high),
+        low: Number(item.low),
+        close: Number(item.close),
+        volume: Number(item.volume)
+      }));
 
     // If 4H requested, accurately aggregate 1h candles into 4H candles using strict session blocks
     if (timeframe === '4h' && interval === '1h') {
@@ -662,11 +670,11 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
   }
 
   let dxyVal = cachedMacro?.dxy.value;
-  let dxyChange = cachedMacro?.dxy.change24h;
+  let dxyChange = finiteNumber(cachedMacro?.dxy.change24h);
   let vixVal = cachedMacro?.vix.value;
-  let vixChange = cachedMacro?.vix.change24h;
+  let vixChange = finiteNumber(cachedMacro?.vix.change24h);
   let us10yVal = cachedMacro?.us10y.value;
-  let us10yChange = cachedMacro?.us10y.change24h;
+  let us10yChange = finiteNumber(cachedMacro?.us10y.change24h);
   
   let dxyGeometricTrend: any = { trend: 'RANGE' };
   let btcGeometricTrend: any = { trend: 'RANGE' };
@@ -692,24 +700,24 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
       const targetDxy = (dxySpot && dxySpot.regularMarketPrice) ? dxySpot : dxyFut;
       if (targetDxy && targetDxy.regularMarketPrice) {
         dxyVal = targetDxy.regularMarketPrice;
-        dxyChange = targetDxy.regularMarketChangePercent || 0;
+        dxyChange = finiteNumber(targetDxy.regularMarketChangePercent);
       }
       const vixQuote = quotes.find(q => q?.symbol === '^VIX');
       if (vixQuote && vixQuote.regularMarketPrice) {
         vixVal = vixQuote.regularMarketPrice;
-        vixChange = vixQuote.regularMarketChangePercent || 0;
+        vixChange = finiteNumber(vixQuote.regularMarketChangePercent);
       }
       const us10yQuote = quotes.find(q => q?.symbol === '^TNX');
       if (us10yQuote && us10yQuote.regularMarketPrice) {
         us10yVal = us10yQuote.regularMarketPrice;
-        us10yChange = us10yQuote.regularMarketChangePercent || 0;
+        us10yChange = finiteNumber(us10yQuote.regularMarketChangePercent);
       }
     }
   } catch {}
 
   let usdtDominance = cachedMacro?.usdtD.value;
   let btcDominance = cachedMacro?.btcD.value;
-  let usdtChange = cachedMacro?.usdtD.change24h;
+  let usdtChange = finiteNumber(cachedMacro?.usdtD.change24h);
   let cryptoSource = cachedMacro?.usdtD.source;
 
   try {
@@ -721,12 +729,16 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
       const cgData: any = await cgRes.json().catch(() => null);
       if (cgData && cgData.data) {
         if (cgData.data.market_cap_percentage?.usdt) {
-          const newUsdtD = parseFloat(cgData.data.market_cap_percentage.usdt);
-          usdtChange = cachedMacro?.usdtD.value ? +(newUsdtD - cachedMacro.usdtD.value).toFixed(2) : 0;
-          usdtDominance = newUsdtD;
+          const newUsdtD = finiteNumber(parseFloat(cgData.data.market_cap_percentage.usdt));
+          if (newUsdtD !== null) {
+            const prevUsdt = finiteNumber(cachedMacro?.usdtD.value);
+            usdtChange = prevUsdt === null ? null : Number((newUsdtD - prevUsdt).toFixed(2));
+            usdtDominance = newUsdtD;
+          }
         }
         if (cgData.data.market_cap_percentage?.btc) {
-          btcDominance = parseFloat(cgData.data.market_cap_percentage.btc);
+          const newBtcD = finiteNumber(parseFloat(cgData.data.market_cap_percentage.btc));
+          if (newBtcD !== null) btcDominance = newBtcD;
         }
         cryptoSource = 'CoinGecko Global (/market_cap_percentage.usdt)';
       }
@@ -737,13 +749,18 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
       if (llamaRes && llamaRes.ok) {
         const llamaData: any = await llamaRes.json().catch(() => null);
         if (llamaData?.peggedAssets) {
-          const usdtObj = llamaData.peggedAssets.find((a: any) => a.symbol === 'USDT');
-          const totalCirc = llamaData.peggedAssets.reduce((sum: number, a: any) => sum + (a.circulating?.peggedUSD || 0), 0) || 1;
-          const usdtCirc = usdtObj?.circulating?.peggedUSD || 0;
-          if (usdtCirc > 0 && totalCirc > 0) {
+          const pegged = llamaData.peggedAssets
+            .map((a: any) => ({
+              symbol: a.symbol,
+              value: finiteNumber(a.circulating?.peggedUSD)
+            }))
+            .filter((a: any) => a.value !== null);
+          const usdtObj = pegged.find((a: any) => a.symbol === 'USDT');
+          const totalCirc = pegged.reduce((sum: number, a: any) => sum + a.value, 0);
+          const usdtCirc = usdtObj?.value;
+          if (usdtCirc !== undefined && usdtCirc > 0 && totalCirc > 0) {
             const rawRatio = (usdtCirc / totalCirc) * 10.5;
-            usdtDominance = +(rawRatio.toFixed(2));
-            if (usdtChange === undefined) usdtChange = 0;
+            usdtDominance = Number(rawRatio.toFixed(2));
             cryptoSource = 'DefiLlama Real-time Stablecoin Metric';
           }
         }
@@ -751,13 +768,13 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
     }
   } catch {}
 
-  let liveBtcPrice = 0;
-  let btc24hChange = 0;
+  let liveBtcPrice: number | null = null;
+  let btc24hChange: number | null = null;
   try {
     const btcTicker = await fetchLiveTicker24h('BTCUSDT');
     if (btcTicker) {
-      liveBtcPrice = btcTicker.lastPrice;
-      btc24hChange = btcTicker.priceChangePercent;
+      liveBtcPrice = finiteNumber(btcTicker.lastPrice);
+      btc24hChange = finiteNumber(btcTicker.priceChangePercent);
     }
   } catch {}
 
@@ -766,21 +783,35 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
   }
 
   const usdtTrend = btcGeometricTrend.trend === 'BULLISH' ? 'BEARISH' : btcGeometricTrend.trend === 'BEARISH' ? 'BULLISH' : (usdtDominance > 8.5 ? 'BULLISH' : usdtDominance < 7.0 ? 'BEARISH' : 'RANGE');
-  const btcTrend: 'BULLISH' | 'BEARISH' = btcGeometricTrend.trend !== 'RANGE' ? btcGeometricTrend.trend : (btc24hChange >= 0 ? 'BULLISH' : 'BEARISH');
-  const finalDxyTrend = dxyGeometricTrend.trend !== 'RANGE' ? dxyGeometricTrend.trend : ((dxyChange || 0) > 0 ? 'BULLISH' : 'BEARISH');
+  const btcTrend: 'BULLISH' | 'BEARISH' | 'RANGE' =
+    btcGeometricTrend.trend !== 'RANGE'
+      ? btcGeometricTrend.trend
+      : btc24hChange === null
+      ? 'RANGE'
+      : btc24hChange >= 0
+      ? 'BULLISH'
+      : 'BEARISH';
+  const finalDxyTrend =
+    dxyGeometricTrend.trend !== 'RANGE'
+      ? dxyGeometricTrend.trend
+      : dxyChange === null
+      ? 'RANGE'
+      : dxyChange > 0
+      ? 'BULLISH'
+      : 'BEARISH';
 
   cachedMacro = {
     timestamp: now,
     dxy: { 
       value: +(dxyVal.toFixed(2)), 
-      change24h: +(dxyChange?.toFixed(2) || 0), 
+      change24h: dxyChange === null ? null : Number(dxyChange.toFixed(2)),
       trend: finalDxyTrend,
       operativeBOS: dxyGeometricTrend.operativeBOS,
       source: 'Yahoo Finance'
     },
     usdtD: { 
       value: +(usdtDominance.toFixed(2)), 
-      change24h: +(usdtChange?.toFixed(2) || 0), 
+      change24h: usdtChange === null ? null : Number(usdtChange.toFixed(2)),
       trend: usdtTrend,
       // usdtD maps inverse of btcGeometricTrend for operativeBOS since we fetched BTC for crypto
       operativeBOS: btcGeometricTrend.operativeBOS ? {
@@ -792,21 +823,21 @@ export async function getMacroSnapshot(forceRefresh: boolean = false): Promise<M
     },
     btcD: { 
       value: +(btcDominance.toFixed(2)), 
-      change24h: +(btc24hChange.toFixed(2)), 
+      change24h: btc24hChange === null ? null : Number(btc24hChange.toFixed(2)),
       trend: btcTrend,
       operativeBOS: btcGeometricTrend.operativeBOS,
       source: 'CoinGecko / Fallback'
     },
     vix: { 
       value: +(vixVal.toFixed(2)), 
-      change24h: +(vixChange?.toFixed(2) || 0), 
+      change24h: vixChange === null ? null : Number(vixChange.toFixed(2)),
       status: vixVal > 20 ? 'ELEVATED' : 'NORMAL',
       source: 'CBOE Volatility Index (^VIX)'
     },
     us10y: { 
       value: +(us10yVal.toFixed(2)), 
-      change24h: +(us10yChange?.toFixed(2) || 0), 
-      trend: (us10yChange || 0) > 0 ? 'RISING' : 'FALLING',
+      change24h: us10yChange === null ? null : Number(us10yChange.toFixed(2)),
+      trend: us10yChange === null ? 'STABLE' : us10yChange > 0 ? 'RISING' : 'FALLING',
       source: 'U.S. 10Y Treasury Note Yield (^TNX)'
     },
     lastUpdatedIso: new Date(now).toISOString(),

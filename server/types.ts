@@ -264,11 +264,11 @@ export interface QuantProof {
 
 export interface MacroSnapshot {
   timestamp: number;
-  dxy: { value: number; change24h: number; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
-  usdtD: { value: number; change24h: number; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
-  btcD: { value: number; change24h: number; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
-  vix: { value: number; change24h: number; status: 'ELEVATED' | 'NORMAL' | 'LOW'; source: string };
-  us10y: { value: number; change24h: number; trend: 'RISING' | 'FALLING' | 'STABLE'; source: string };
+  dxy: { value: number; change24h: number | null; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
+  usdtD: { value: number; change24h: number | null; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
+  btcD: { value: number; change24h: number | null; trend: 'BULLISH' | 'BEARISH' | 'RANGE'; source: string; operativeBOS?: { detected: boolean; direction: 'LONG' | 'SHORT'; level?: number } };
+  vix: { value: number; change24h: number | null; status: 'ELEVATED' | 'NORMAL' | 'LOW'; source: string };
+  us10y: { value: number; change24h: number | null; trend: 'RISING' | 'FALLING' | 'STABLE'; source: string };
   lastUpdatedIso: string;
   summaryEvaluation: string;
 }
@@ -362,12 +362,12 @@ export interface SignalOpportunity {
   
   // Sub-agent outputs
   quantDetails: {
-    h4Rsi: number;
+    h4Rsi: number | null;
     divergenceType: string;
-    sweepLevel: number;
+    sweepLevel: number | null;
     chochLevel: number;
     fvgRange: [number, number];
-    volumeSurgeRatio: number;
+    volumeSurgeRatio: number | null;
     ema21: number;
     ema50: number;
     volumeProfilePOC?: number;

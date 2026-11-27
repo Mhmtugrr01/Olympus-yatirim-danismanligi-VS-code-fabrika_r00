@@ -10,6 +10,7 @@
  */
 
 import { Candle } from './types';
+import { optionalFinite } from './utils/integrity';
 import {
   MASTER_STRATEGY_CONTRACT_CONFIG,
   StrategyContractConfig,
@@ -385,11 +386,15 @@ export function evaluateTangentLineAndNoClip(
   for (let i = anchor.index + 2; i < testBreakoutIndex; i++) {
     const c = candles[i];
     if (isDowntrendLine) {
-      if (c.high >= (candles[i - 1]?.high ?? 0) && c.high >= (candles[i + 1]?.high ?? 0)) {
+      const prevHigh = optionalFinite(candles[i - 1]?.high);
+      const nextHigh = optionalFinite(candles[i + 1]?.high);
+      if (prevHigh !== null && nextHigh !== null && c.high >= prevHigh && c.high >= nextHigh) {
         candidateIndices.push(i);
       }
     } else {
-      if (c.low <= (candles[i - 1]?.low ?? Infinity) && c.low <= (candles[i + 1]?.low ?? Infinity)) {
+      const prevLow = optionalFinite(candles[i - 1]?.low);
+      const nextLow = optionalFinite(candles[i + 1]?.low);
+      if (prevLow !== null && nextLow !== null && c.low <= prevLow && c.low <= nextLow) {
         candidateIndices.push(i);
       }
     }

@@ -85,5 +85,12 @@
     "resolves": [
       "C-11"
     ]
+  },
+  {
+    "id": "D-13",
+    "text": "C-13=B: 45/30/10/15/15/10/5/5; N/A ağırlığı düş, kalan üzerinden 135’e normalize et",
+    "resolves": [
+      "C-13"
+    ]
   }
 ]

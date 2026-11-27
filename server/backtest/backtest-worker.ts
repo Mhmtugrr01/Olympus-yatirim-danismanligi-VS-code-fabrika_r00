@@ -4,6 +4,7 @@ import { getLiveAssetCandles, getAssetUniverse, AssetDefinition } from '../marke
 import { evaluateTechnicalSetup, calculateEntryAndTargets, evaluateMTF, calculateRSI } from '../quant-engine';
 import { SignalDirection } from '../types';
 import crypto from 'crypto';
+import { finiteNumber, formatFinite, optionalFinite } from '../utils/integrity';
 
 interface PendingSetup {
   symbol: string;
@@ -305,11 +306,14 @@ export async function runBacktestInternal(payload: any) {
           const invalidationPrice = targets.invalidationLevel;
 
           // D. MINIMUM %10 POTENTIAL RETURN FILTER (Bölüm 5.1 - Across all targets T1/T2/T3)
-          const maxPotentialPct = Math.max(
-            targets.targets.t1.percentage || 0,
-            targets.targets.t2.percentage || 0,
-            targets.targets.t3.percentage || 0
-          );
+          const t1Pct = optionalFinite(targets.targets.t1.percentage);
+          const t2Pct = optionalFinite(targets.targets.t2.percentage);
+          const t3Pct = optionalFinite(targets.targets.t3.percentage);
+          if (t1Pct === null || t2Pct === null || t3Pct === null) {
+            // Missing target potential is not a 0% target; skip the case.
+            continue;
+          }
+          const maxPotentialPct = Math.max(t1Pct, t2Pct, t3Pct);
 
           if (maxPotentialPct < 10.0) {
             continue;
@@ -603,16 +607,30 @@ export async function runKnownCasesInternal(knownCases: any[]) {
       
       const rsiDiv = activeIndicators.rsiDivergence;
       const rsiTl = activeIndicators.rsiTrendlineBreak;
-      const rsiVal = Number(activeIndicators.rsi14) || 50;
+      const rsiVal = finiteNumber(activeIndicators.rsi14);
       const rsiPassed = Boolean(rsiDiv?.detected || rsiTl?.detected);
 
       // Deep RSI trajectory analysis (oversold/overbought reversal inspection)
       const rsiSeries = calculateRSI(refH4S, 14);
       const recentRsi5 = rsiSeries.slice(-5);
-      const minRecentRsi = recentRsi5.length > 0 ? Math.min(...recentRsi5) : rsiVal;
-      const maxRecentRsi = recentRsi5.length > 0 ? Math.max(...recentRsi5) : rsiVal;
-      const isOversoldReversal = expected_direction === 'LONG' && minRecentRsi < 35 && rsiVal > minRecentRsi + 2.5;
-      const isOverboughtReversal = expected_direction === 'SHORT' && maxRecentRsi > 65 && rsiVal < maxRecentRsi - 2.5;
+      const minRecentRsi = recentRsi5.length > 0
+        ? Math.min(...recentRsi5)
+        : (rsiVal === null ? Number.NaN : rsiVal);
+      const maxRecentRsi = recentRsi5.length > 0
+        ? Math.max(...recentRsi5)
+        : (rsiVal === null ? Number.NaN : rsiVal);
+      const isOversoldReversal =
+        expected_direction === 'LONG' &&
+        rsiVal !== null &&
+        Number.isFinite(minRecentRsi) &&
+        minRecentRsi < 35 &&
+        rsiVal > minRecentRsi + 2.5;
+      const isOverboughtReversal =
+        expected_direction === 'SHORT' &&
+        rsiVal !== null &&
+        Number.isFinite(maxRecentRsi) &&
+        maxRecentRsi > 65 &&
+        rsiVal < maxRecentRsi - 2.5;
       
       const weeklyBias = refMtf.weeklyBias;
       const dailyBias = refMtf.dailyBias;
@@ -673,12 +691,12 @@ export async function runKnownCasesInternal(knownCases: any[]) {
         : `✗ TESPİT EDİLMEDİ (Önceki belirgin dip/tepe likidite süpürmesi izi bulunamadı — referans seviye: $${Number(sweptLevel).toFixed(2)})`;
 
       const rsiText = rsiPassed
-        ? `✓ TESPİT EDİLDİ (Anlık RSI: ${rsiVal.toFixed(1)} — ${rsiDiv?.detected ? `Uyumsuzluk [${rsiDiv.type}]` : ''}${rsiTl?.detected ? ' Trendline Kırılımı' : ''})`
+        ? `✓ TESPİT EDİLDİ (Anlık RSI: ${formatFinite(rsiVal, 1)} — ${rsiDiv?.detected ? `Uyumsuzluk [${rsiDiv.type}]` : ''}${rsiTl?.detected ? ' Trendline Kırılımı' : ''})`
         : isOversoldReversal
-        ? `✗ TESPİT EDİLMEDİ (Anlık RSI: ${rsiVal.toFixed(1)} — <35 aşırı satım dip seviyesinden [${minRecentRsi.toFixed(1)}] sert V-dönüş momentumu tespit edildi; ancak Bölüm 4 SMC çekirdek kuralı gereği 2-pivot divergence veya trendline kırılımı henüz tamamlanmadı)`
+        ? `✗ TESPİT EDİLMEDİ (Anlık RSI: ${formatFinite(rsiVal, 1)} — <35 aşırı satım dip seviyesinden [${minRecentRsi.toFixed(1)}] sert V-dönüş momentumu tespit edildi; ancak Bölüm 4 SMC çekirdek kuralı gereği 2-pivot divergence veya trendline kırılımı henüz tamamlanmadı)`
         : isOverboughtReversal
-        ? `✗ TESPİT EDİLMEDİ (Anlık RSI: ${rsiVal.toFixed(1)} — >65 aşırı alım tepe seviyesinden [${maxRecentRsi.toFixed(1)}] sert V-dönüş momentumu tespit edildi; ancak Bölüm 4 SMC çekirdek kuralı gereği 2-pivot divergence veya trendline kırılımı henüz tamamlanmadı)`
-        : `✗ TESPİT EDİLMEDİ (Anlık RSI: ${rsiVal.toFixed(1)} — Uyumsuzluk tespit edilmedi, trend çizgisi kırılmadı, aşırı bölge bandında değil)`;
+        ? `✗ TESPİT EDİLMEDİ (Anlık RSI: ${formatFinite(rsiVal, 1)} — >65 aşırı alım tepe seviyesinden [${maxRecentRsi.toFixed(1)}] sert V-dönüş momentumu tespit edildi; ancak Bölüm 4 SMC çekirdek kuralı gereği 2-pivot divergence veya trendline kırılımı henüz tamamlanmadı)`
+        : `✗ TESPİT EDİLMEDİ (Anlık RSI: ${formatFinite(rsiVal, 1)} — Uyumsuzluk tespit edilmedi, trend çizgisi kırılmadı, aşırı bölge bandında değil)`;
 
       const mtfText = mtfGatePassed
         ? `✓ ENGEL YOK (1W Bias: ${weeklyBias}, 1D Bias: ${dailyBias} ile uyumlu)`
@@ -694,7 +712,7 @@ export async function runKnownCasesInternal(knownCases: any[]) {
         bar_offset: isCaught ? foundBarOffset : null,
         bar_offset_desc: isCaught ? barOffsetDesc : 'Bulunamadı',
         trigger_type: isCaught ? triggerType : null,
-        score: isCaught ? (foundMtf.h4Setup.score || 85) : 0,
+        score: isCaught ? optionalFinite(foundMtf.h4Setup.score) : 0,
         missed_count: missedCriteria.length,
         missing_criteria: missedCriteria,
         missing_criterion_name: missedCriteria.length === 1 ? missedCriteria[0] : null,
@@ -718,9 +736,9 @@ export async function runKnownCasesInternal(knownCases: any[]) {
             passed: rsiPassed,
             text: rsiText,
             value: { 
-              rsi14: Number(rsiVal.toFixed(1)), 
-              minRecentRsi: Number(minRecentRsi.toFixed(1)),
-              maxRecentRsi: Number(maxRecentRsi.toFixed(1)),
+              rsi14: rsiVal === null ? null : Number(rsiVal.toFixed(1)),
+              minRecentRsi: finiteNumber(minRecentRsi),
+              maxRecentRsi: finiteNumber(maxRecentRsi),
               isOversoldReversal,
               isOverboughtReversal,
               divergence: rsiDiv?.detected || false, 
@@ -732,7 +750,7 @@ export async function runKnownCasesInternal(knownCases: any[]) {
             text: mtfText,
             value: { weekly: weeklyBias, daily: dailyBias }
           },
-          score: isCaught ? (foundMtf.h4Setup.score || 85) : refMtf.h4Setup.score || 0,
+          score: isCaught ? optionalFinite(foundMtf.h4Setup.score) : optionalFinite(refMtf.h4Setup.score),
           dateOfBar: new Date(activeBar.time).toISOString()
         }
       });

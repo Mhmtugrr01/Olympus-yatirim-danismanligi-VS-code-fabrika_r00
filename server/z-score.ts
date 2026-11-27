@@ -1,4 +1,5 @@
 import { Candle } from './types';
+import { optionalFinite } from './utils/integrity';
 
 /**
  * Section 2.6: Data Anomaly & Integrity Control Formula
@@ -44,7 +45,8 @@ export function markAnomalies(
     for (let k = i - windowSize; k < i; k++) {
       if (!candles[k].isAnomaly) {
         windowR.push(r[k]);
-        windowV.push(candles[k].volume || 0);
+        const vol = optionalFinite(candles[k].volume);
+        if (vol !== null) windowV.push(vol);
       }
     }
 
@@ -61,13 +63,17 @@ export function markAnomalies(
     }
     const stdR = windowR.length > 1 ? Math.sqrt(varR / (windowR.length - 1)) : 0;
 
-    // Calculate mean and sample std for volume
-    const meanV = windowV.reduce((a, b) => a + b, 0) / windowV.length;
-    let varV = 0;
-    for (let val of windowV) {
-      varV += (val - meanV) ** 2;
+    // Calculate mean and sample std for volume. Missing volume is excluded.
+    let meanV: number | null = null;
+    let stdV = 0;
+    if (windowV.length > 0) {
+      meanV = windowV.reduce((a, b) => a + b, 0) / windowV.length;
+      let varV = 0;
+      for (let val of windowV) {
+        varV += (val - meanV) ** 2;
+      }
+      stdV = windowV.length > 1 ? Math.sqrt(varV / (windowV.length - 1)) : 0;
     }
-    const stdV = windowV.length > 1 ? Math.sqrt(varV / (windowV.length - 1)) : 0;
 
     let isAnomaly = false;
 
@@ -79,9 +85,10 @@ export function markAnomalies(
       }
     }
 
-    // Check Z_v
-    if (!isAnomaly && stdV > 1e-9) {
-      const zV = ((candles[i].volume || 0) - meanV) / stdV;
+    // Check Z_v (no volume => no volume z-score)
+    const currentVol = optionalFinite(candles[i].volume);
+    if (!isAnomaly && stdV > 1e-9 && meanV !== null && currentVol !== null) {
+      const zV = (currentVol - meanV) / stdV;
       if (Math.abs(zV) > zThreshold) {
         isAnomaly = true;
       }

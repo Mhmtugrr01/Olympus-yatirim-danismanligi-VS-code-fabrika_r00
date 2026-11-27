@@ -1,7 +1,7 @@
 # OLYMPUS CONFLICTS — Spec-Lock
 
-Generated: 2026-11-27T08:13:49.844Z
-Rules: 50 · Decisions: 12 · Conflicts: 17 · Open: 1
+Generated: 2026-11-27T10:15:18.084Z
+Rules: 50 · Decisions: 13 · Conflicts: 17 · Open: 0
 
 | ID | Çelişki | Kurallar | Karar | Durum | Not |
 |---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Rules: 50 · Decisions: 12 · Conflicts: 17 · Open: 1
 | C-10 | Yalnız altın vs 4 emtia | UNIV-005 | D-11 | **RESOLVED** | Altın+gümüş+Brent+WTI. |
 | C-11 | Destek kırılması short vs çıkış | PORT-002 | D-12 | **RESOLVED** | Çıkış. |
 | C-12 | %90 doğruluk vaadi vs doğruluk vaadi yasağı | CEO-002 | — | **RESOLVED_BY_POLICY** | r04 kırmızı çizgisi: vaat yok; kalibrasyon var. |
-| C-13 | Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0 | SCORE-004, SCORE-005 | — | **OPEN** | 135 bileşen tablosunda bu kalemlerin ağırlığı tanımsız; sahip kararı gerekli. |
+| C-13 | Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0 | SCORE-004, SCORE-005 | D-13 | **RESOLVED** | B ağırlıkları kilit: 45/30/10/15/15/10/5/5; N/A bileşen düşülüp kalan üzerinden 135’e normalize. |
 | C-14 | T2 vs T3 %10 filtresi | TARGET-002 | D-02 | **RESOLVED** | T2 kalan potansiyel. |
 | C-15 | Sabit R vs yapısal hedefler | TARGET-001 | — | **RESOLVED_BY_POLICY** | r04 §3.4: yapısal; sabit R yalnız fallback. |
 | C-16 | Normalize 100 vs 135 | SCORE-001 | D-01 | **RESOLVED** | Gösterim normalizasyonu. |
@@ -25,4 +25,4 @@ Rules: 50 · Decisions: 12 · Conflicts: 17 · Open: 1
 
 ## Açık Soru
 
-- **C-13**: Makro/tükeniş/S-R/MTF ağırlığı 15 vs 0. 135 puanlık kilit skorda makro, likidite tükenmesi, S/R+Fib ve MTF bileşenlerinin ağırlığı kaç puan? (A) 0 — bağlam/kapı; (B) 45/30/10/15/15/10/5/5 yeniden dağıtım; (C) 100’lük tabloyu 135’e normalize et.
+Yok.

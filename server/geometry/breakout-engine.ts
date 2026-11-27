@@ -9,6 +9,7 @@ import {
   Timeframe,
   CanonicalCandle
 } from "./types";
+import { optionalFinite, requireFinite } from "../utils/integrity";
 import { DEFAULT_OUTER_ENVELOPE_CONFIG } from "./outer-envelope";
 import {
   insertBreakEventRecord,
@@ -183,7 +184,7 @@ export function isValidStateTransition(fromState: BreakoutState | null, toState:
 
   switch (fromState) {
     case "ARMED":
-      return toState === "PIERCE" || toState === "CONFIRMED" || toState === "ARMED";
+      return toState === "PIERCE" || toState === "CONFIRMED" || toState === "FAKEOUT_REJECTED" || toState === "ARMED";
     case "PIERCE":
       return toState === "CONFIRMED" || toState === "FAKEOUT_REJECTED" || toState === "FAILED" || toState === "PIERCE";
     case "CONFIRMED":
@@ -536,20 +537,17 @@ export function evaluateM15Confirmation(
       continue;
     }
 
-    // Volume ratio evaluation relative to preceding up to 20 M15 bars
+    // Volume ratio evaluation relative to preceding up to 20 M15 bars.
+    // No volume baseline => no confirmation; never fabricate 1.0/1.5.
     const priorBars = sorted.filter((c) => c.time < bar.time).slice(-20);
-    let volRatio = 1.0;
-    if (priorBars.length > 0) {
-      const priorVolSum = priorBars.reduce((sum, b) => sum + (b.volume || 0), 0);
-      const avgVol = priorVolSum / priorBars.length;
-      if (avgVol > 0) {
-        volRatio = (bar.volume || 0) / avgVol;
-      } else {
-        volRatio = (bar.volume && bar.volume > 0) ? 1.5 : 1.0;
-      }
-    } else {
-      volRatio = (bar.volume && bar.volume > 0) ? 1.5 : 1.0;
-    }
+    if (priorBars.length === 0) continue;
+    const barVolume = optionalFinite(bar.volume);
+    const priorVolumes = priorBars.map((b) => optionalFinite(b.volume));
+    if (barVolume === null || priorVolumes.some((v) => v === null)) continue;
+    const avgVol =
+      priorVolumes.reduce((sum, v) => sum + (v as number), 0) / priorBars.length;
+    if (avgVol <= 0) continue;
+    const volRatio = barVolume / avgVol;
 
     if (volRatio > bestVolRatio) bestVolRatio = volRatio;
 
@@ -647,8 +645,11 @@ export function evaluateBreakState(
   // Set default structural invalidation price according to SMC standards:
   // Bullish breakout (Resistance broken upwards): Swing low or breakout candle low - 0.5 * ATR
   // Bearish breakdown (Support broken downwards): Swing high or breakout candle high + 0.5 * ATR
-  let invalidationPrice = existingEvent?.invalidationPrice ?? 0;
-  if (!invalidationPrice || invalidationPrice <= 0) {
+  const previousInvalidation = optionalFinite(existingEvent?.invalidationPrice);
+  let invalidationPrice: number;
+  if (previousInvalidation !== null && previousInvalidation > 0) {
+    invalidationPrice = previousInvalidation;
+  } else {
     if (isBullishBreakout) {
       const swingLowCandidates = [currentCandle.low];
       if (previousCandles && previousCandles.length > 0) {
@@ -686,11 +687,11 @@ export function evaluateBreakState(
         invalidationPrice,
         failureReason: `Price dropped below invalidation level ${invalidationPrice.toFixed(4)}`,
         m15ConfirmationState: existingEvent.m15ConfirmationState,
-        m15VolumeRatio: existingEvent.m15VolumeRatio ?? 0,
-        m15PenetrationAtr: existingEvent.m15PenetrationAtr ?? 0,
-        retestCount: existingEvent.retestCount ?? 0,
-        maxFavorableExcursion: existingEvent.maxFavorableExcursion ?? close,
-        maxAdverseExcursion: Math.min(existingEvent.maxAdverseExcursion ?? close, low)
+        m15VolumeRatio: existingEvent.m15VolumeRatio,
+        m15PenetrationAtr: existingEvent.m15PenetrationAtr,
+        retestCount: existingEvent.retestCount,
+        maxFavorableExcursion: existingEvent.maxFavorableExcursion,
+        maxAdverseExcursion: Math.min(existingEvent.maxAdverseExcursion, low)
       };
     } else if (!isBullishBreakout && close > invalidationPrice) {
       return {
@@ -707,11 +708,11 @@ export function evaluateBreakState(
         invalidationPrice,
         failureReason: `Price rallied above invalidation level ${invalidationPrice.toFixed(4)}`,
         m15ConfirmationState: existingEvent.m15ConfirmationState,
-        m15VolumeRatio: existingEvent.m15VolumeRatio ?? 0,
-        m15PenetrationAtr: existingEvent.m15PenetrationAtr ?? 0,
-        retestCount: existingEvent.retestCount ?? 0,
-        maxFavorableExcursion: existingEvent.maxFavorableExcursion ?? close,
-        maxAdverseExcursion: Math.max(existingEvent.maxAdverseExcursion ?? close, high)
+        m15VolumeRatio: existingEvent.m15VolumeRatio,
+        m15PenetrationAtr: existingEvent.m15PenetrationAtr,
+        retestCount: existingEvent.retestCount,
+        maxFavorableExcursion: existingEvent.maxFavorableExcursion,
+        maxAdverseExcursion: Math.max(existingEvent.maxAdverseExcursion, high)
       };
     }
   }
@@ -813,8 +814,10 @@ export function evaluateBreakState(
   }
 
   // MFE (Max Favorable Excursion) & MAE (Max Adverse Excursion)
-  let maxFavorableExcursion = existingEvent?.maxFavorableExcursion ?? 0;
-  let maxAdverseExcursion = existingEvent?.maxAdverseExcursion ?? 0;
+  let maxFavorableExcursion = existingEvent
+    ? existingEvent.maxFavorableExcursion
+    : close;
+  let maxAdverseExcursion = existingEvent ? existingEvent.maxAdverseExcursion : close;
 
   if (isBullishBreakout) {
     maxFavorableExcursion = Math.max(
@@ -957,11 +960,26 @@ export async function evaluateBreakStateWithLedger(
       invalidationPrice: activeRow.invalidationPrice,
       failureReason: activeRow.failureReason,
       m15ConfirmationState: activeRow.m15ConfirmationState as M15ConfirmationResult,
-      m15VolumeRatio: activeRow.m15VolumeRatio ?? (payload as any).m15VolumeRatio ?? 0,
-      m15PenetrationAtr: activeRow.m15PenetrationAtr ?? (payload as any).m15PenetrationAtr ?? 0,
-      retestCount: activeRow.retestCount ?? (payload as any).retestCount ?? 0,
-      maxFavorableExcursion: activeRow.maxFavorableExcursion ?? (payload as any).maxFavorableExcursion ?? 0,
-      maxAdverseExcursion: activeRow.maxAdverseExcursion ?? (payload as any).maxAdverseExcursion ?? 0,
+      m15VolumeRatio: requireFinite(
+        optionalFinite(activeRow.m15VolumeRatio) ?? optionalFinite((payload as any).m15VolumeRatio),
+        'm15VolumeRatio'
+      ),
+      m15PenetrationAtr: requireFinite(
+        optionalFinite(activeRow.m15PenetrationAtr) ?? optionalFinite((payload as any).m15PenetrationAtr),
+        'm15PenetrationAtr'
+      ),
+      retestCount: requireFinite(
+        optionalFinite(activeRow.retestCount) ?? optionalFinite((payload as any).retestCount),
+        'retestCount'
+      ),
+      maxFavorableExcursion: requireFinite(
+        optionalFinite(activeRow.maxFavorableExcursion) ?? optionalFinite((payload as any).maxFavorableExcursion),
+        'maxFavorableExcursion'
+      ),
+      maxAdverseExcursion: requireFinite(
+        optionalFinite(activeRow.maxAdverseExcursion) ?? optionalFinite((payload as any).maxAdverseExcursion),
+        'maxAdverseExcursion'
+      ),
       eventPayload: payload
     };
   }

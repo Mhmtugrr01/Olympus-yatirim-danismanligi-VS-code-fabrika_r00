@@ -32,20 +32,49 @@
 
 Kapsananlar: URL, `-replace`, `Get-Content`, `Copy-Item` (dış→iç), `git ls-remote`, `git status`, `Set-Content` (dış), `Remove-Item` (dış), `Write` (dış), `Write` (iç).
 
+## Yedek (kurulumdan önce alındı)
+
+Orijinal guard değiştirilmeden önce yedeklendi ve SHA-256 birebir doğrulandı:
+
+```text
+Orijinal: C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs
+Yedek   : C:\Users\mehmet.ugur.EKOS\AI-Workspace\.guard-backups\workspace-guard.mjs.20261127.bak
+SHA-256 : CA4A31320B6C0F24F39214435A4AD53E8E8A0D49AD0E397380D0D7D0B2F54F28
+MATCH   : True
+```
+
 ## Kurulum — Tek Onay Gerekiyor
 
-`.claude/hooks/` **WRITE_ROOTS dışında** olduğu için düzeltilmiş guard'ı ben kuramıyorum. Tek onay yeterli:
+`.claude/hooks/` **WRITE_ROOTS dışında** olduğu için düzeltilmiş guard'ı ajan kuramıyor.
+Kurulum denemesi aktif guard tarafından reddedildi (beklenen):
+
+```text
+PreToolUse:PowerShell hook error: workspace-guard: yazma hedefi workspace disinda
+(C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs)
+```
+
+Sahip aşağıdaki tek komutu kendi terminalinde çalıştırmalı:
 
 ```powershell
 Copy-Item "C:\Users\mehmet.ugur.EKOS\AI-Workspace\remix-remix-olympus-—-çok-ajanlı-yatırım-sinyal-sistemi_r03\fabrika\tools\workspace-guard.fixed.mjs" "C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs" -Force
 ```
 
-Kurulumdan sonra doğrulama:
+Kurulumdan sonra doğrulama (kurulu hook üzerinde):
 
 ```powershell
+# 1) URL yanlış pozitifi: çıktı yok (allow) beklenir
 '{"tool_name":"PowerShell","tool_input":{"command":"Invoke-RestMethod https://github.com/x"}}' | node "C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs"
+
+# 2) Dış yazma: permissionDecision "deny" beklenir
+'{"tool_name":"PowerShell","tool_input":{"command":"Set-Content \"C:\\Windows\\x\" 1"}}' | node "C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs"
+
+# 3) Kurulu hook, test edilen fixed dosyayla birebir aynı mı? (True beklenir)
+(Get-FileHash "C:\Users\mehmet.ugur.EKOS\AI-Software-Factory\.claude\hooks\workspace-guard.mjs" -Algorithm SHA256).Hash -eq (Get-FileHash "C:\Users\mehmet.ugur.EKOS\AI-Workspace\remix-remix-olympus-—-çok-ajanlı-yatırım-sinyal-sistemi_r03\fabrika\tools\workspace-guard.fixed.mjs" -Algorithm SHA256).Hash
+
+# 4) 10/10 test (hash eşitliği kurulu hook'un aynı kod olduğunu kanıtlar)
+node "C:\Users\mehmet.ugur.EKOS\AI-Workspace\remix-remix-olympus-—-çok-ajanlı-yatırım-sinyal-sistemi_r03\tests\guard-false-positives.test.mjs"
 ```
 
-Beklenen: **çıktı yok** (allow). `Set-Content "C:\Windows\x"` için ise `permissionDecision: "deny"` dönmeli.
-
 **Onay durumu:** `spec/remaining.json` → `GUARD-INSTALL` (open, approvalRequired=true).
+Ajan denemesi reddedildi; kurulmuş hook üzerinde test henüz çalıştırılmadı. Kanıt:
+fixed dosya testi **10/10 PASS**, yedek SHA-256 eşleşmesi **True**.

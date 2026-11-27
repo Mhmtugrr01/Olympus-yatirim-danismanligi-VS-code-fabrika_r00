@@ -8,6 +8,7 @@
 
 import { getCandles, type Candle } from './data';
 import type { Dataset, PaperPerformance } from './types';
+import { optionalFinite } from '../utils/integrity';
 
 export async function computePaperPerformance(
   dataset: Dataset,
@@ -16,12 +17,11 @@ export async function computePaperPerformance(
   const positions = dataset.signals.curatedTop10
     .filter((s) => s.status === 'ACTIVE' || s.status === 'HIT_T1' || s.status === 'HIT_T2')
     .map((s) => {
-      const entry = s.initialPrice ?? s.entryZone?.currentPrice ?? 0;
-      const current = s.currentPrice ?? s.exitPrice ?? entry;
+      const entry = optionalFinite(s.initialPrice) ?? optionalFinite(s.entryZone?.currentPrice);
+      const current = optionalFinite(s.currentPrice) ?? optionalFinite(s.exitPrice);
+      if (entry === null || entry <= 0 || current === null) return null;
       const returnPct =
-        entry > 0
-          ? (s.direction === 'LONG' ? (current - entry) / entry : (entry - current) / entry) * 100
-          : 0;
+        (s.direction === 'LONG' ? (current - entry) / entry : (entry - current) / entry) * 100;
       return {
         symbol: s.symbol,
         direction: s.direction,
@@ -30,7 +30,8 @@ export async function computePaperPerformance(
         returnPct: Number(returnPct.toFixed(2)),
         status: s.status
       };
-    });
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null);
 
   const equityReturnPct = positions.length > 0
     ? Number((positions.reduce((sum, p) => sum + p.returnPct, 0) / positions.length).toFixed(2))

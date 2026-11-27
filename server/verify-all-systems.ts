@@ -2,6 +2,7 @@ import { getLiveAssetCandles, getMacroSnapshot } from './market-data';
 import { findOperativeTrendlines, checkBOS, calculatePivotProminence } from './trendline-solver';
 import { evaluateThreeStageExit, evaluateTrailingExit } from './quant-engine.trailing';
 import { evaluateMTF } from './quant-engine';
+import { formatFinite } from './utils/integrity';
 
 async function runComprehensiveVerification() {
   console.log('========================================================================');
@@ -116,8 +117,8 @@ async function runComprehensiveVerification() {
         const analysis: any = evaluateMTF(w, d, h4, h1, m15 || [], { volClass: 'LOW', trendClass: 'TREND' }, macro, asset.assetType);
         console.log(`✅ ${asset.symbol} MTF Analiz Tamamlandı:`);
         console.log(`   Yön (Direction): ${analysis.direction || 'NO_SETUP'}`);
-        console.log(`   Final Sinyal Skoru: ${analysis.signalStrengthScore || 0} / 100`);
-        console.log(`   Kırılım Gücü: ${analysis.breakoutStrength?.toFixed(2) || 0}`);
+        console.log(`   Final Sinyal Skoru: ${formatFinite(analysis.signalStrengthScore, 2)} / 100`);
+        console.log(`   Kırılım Gücü: ${formatFinite(analysis.breakoutStrength, 2)}`);
         console.log(`   Weekly Bias: ${analysis.weeklyBias}, Daily Bias: ${analysis.dailyBias}`);
         if (analysis.targetLevels) {
           console.log(`   Hedef Seviyeleri: T1=${analysis.targetLevels.t1}, T2=${analysis.targetLevels.t2}, T3=${analysis.targetLevels.t3}`);

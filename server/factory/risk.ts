@@ -7,6 +7,7 @@
 
 import type { AuditFinding, Dataset, RiskAssessment } from './types';
 import { auditVeto } from './audit';
+import { optionalFinite } from '../utils/integrity';
 
 function cumulativeDrawdownR(dataset: Dataset): number | null {
   const closed = [...dataset.signals.closed].sort(
@@ -20,9 +21,19 @@ function cumulativeDrawdownR(dataset: Dataset): number | null {
     let r = 0;
     if (typeof s.realizedRR === 'number' && Number.isFinite(s.realizedRR)) r = s.realizedRR;
     else if (s.status === 'INVALIDATED') r = -1;
-    else if (s.status === 'HIT_T3') r = s.targets?.t3?.rr ?? 0;
-    else if (s.status === 'HIT_T2') r = s.targets?.t2?.rr ?? 0;
-    else if (s.status === 'HIT_T1') r = s.targets?.t1?.rr ?? 0;
+    else if (s.status === 'HIT_T3') {
+      const rr = optionalFinite(s.targets?.t3?.rr);
+      if (rr === null) continue;
+      r = rr;
+    } else if (s.status === 'HIT_T2') {
+      const rr = optionalFinite(s.targets?.t2?.rr);
+      if (rr === null) continue;
+      r = rr;
+    } else if (s.status === 'HIT_T1') {
+      const rr = optionalFinite(s.targets?.t1?.rr);
+      if (rr === null) continue;
+      r = rr;
+    }
     equity += r;
     if (equity > peak) peak = equity;
     maxDd = Math.min(maxDd, equity - peak);

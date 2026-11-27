@@ -129,9 +129,9 @@
       "SCORE-004",
       "SCORE-005"
     ],
-    "decision": null,
-    "status": "OPEN",
-    "note": "135 bileşen tablosunda bu kalemlerin ağırlığı tanımsız; sahip kararı gerekli."
+    "decision": "D-13",
+    "status": "RESOLVED",
+    "note": "B ağırlıkları kilit: 45/30/10/15/15/10/5/5; N/A bileşen düşülüp kalan üzerinden 135’e normalize."
   },
   {
     "id": "C-14",

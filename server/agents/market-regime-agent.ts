@@ -114,6 +114,12 @@ export interface H4IntradayDpmSignal {
   isBreakdown: boolean;
 }
 
+export function resolveCurrentRsi(rsiArr: number[]): number | null {
+  if (!Array.isArray(rsiArr) || rsiArr.length === 0) return null;
+  const value = rsiArr[rsiArr.length - 1];
+  return Number.isFinite(value) ? value : null;
+}
+
 export function evaluateH4IntradayDpm(h4Candles: Candle[], d1RegimeStage: MarketRegimeStage): H4IntradayDpmSignal {
   if (!h4Candles || h4Candles.length < 15) {
     return {
@@ -126,7 +132,17 @@ export function evaluateH4IntradayDpm(h4Candles: Candle[], d1RegimeStage: Market
   }
 
   const rsiArr = calculateRSI(h4Candles, 14);
-  const currentRsi = rsiArr[rsiArr.length - 1] || 50;
+  const resolvedRsi = resolveCurrentRsi(rsiArr);
+  if (resolvedRsi === null) {
+    return {
+      action: 'NORMAL_MONITORING',
+      actionTitleTr: 'Normal Takip',
+      rationale: 'RSI hesaplanamadı (N/A); sentetik 50 değeri kullanılmadı, sinyal üretilmedi.',
+      rsiH4: 0,
+      isBreakdown: false
+    };
+  }
+  const currentRsi = resolvedRsi;
   const lastCandle = h4Candles[h4Candles.length - 1];
   const prevCandles = h4Candles.slice(-10, -1);
   const lowestRecent = Math.min(...prevCandles.map(c => c.low));

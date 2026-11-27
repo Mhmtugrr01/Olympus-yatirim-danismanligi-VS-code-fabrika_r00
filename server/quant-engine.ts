@@ -2,6 +2,7 @@ import { Candle, TechnicalIndicators, MultiTimeframeAnalysis, SignalDirection, H
 import Decimal from 'decimal.js';
 import { findOperativeTrendlines, checkBOS, evaluateStateMachine, filterPivotsByPercentile } from './trendline-solver';
 import { cleanCandles } from './z-score';
+import { optionalFinite } from './utils/integrity';
 
 /**
  * TIMEFRAME LOOKBACK CEILINGS & CONFIGURATION
@@ -195,11 +196,15 @@ export function evaluateExhaustion(candles: Candle[], ema21Series: number[]): { 
   
   const lastCandle = candles[candles.length - 1];
   
-  // Calculate average volume
+  // Calculate average volume. Missing volume is not a real 0.
   const volWindow = candles.slice(-20, -1);
-  const avgVol = volWindow.reduce((s, c) => s + (c.volume || 0), 0) / 19;
-  
-  const currentVol = lastCandle.volume || 0;
+  const volValues = volWindow.map((c) => optionalFinite(c.volume));
+  const currentVol = optionalFinite(lastCandle.volume);
+  if (currentVol === null || volValues.length === 0 || volValues.some((v) => v === null)) {
+    return { detected: false, scoreBonus: 0 };
+  }
+  const avgVol = volValues.reduce((s, v) => s + (v as number), 0) / volValues.length;
+  if (avgVol <= 0) return { detected: false, scoreBonus: 0 };
   const isHighVol = currentVol >= avgVol * 1.5;
   
   // Wick/Body exhaustion (pinbar/doji with long wick)
@@ -500,11 +505,18 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
     const nextC = gi + 1 < candles.length ? candles[gi + 1] : null;
     
     const volWindow = candles.slice(Math.max(0, gi - 20), gi);
-    const avgVol = volWindow.reduce((s, x) => s + (x.volume || 0), 0) / (volWindow.length || 1);
-    
-    // Vol filter
-    if (c.volume && c.volume >= avgVol * 1.5) bonus += 3;
-    else if (nextC && nextC.volume && nextC.volume >= avgVol * 1.5) bonus += 3;
+    const volValues = volWindow.map((x) => optionalFinite(x.volume));
+    const volumeAvailable =
+      volValues.length > 0 && !volValues.some((v) => v === null);
+    const avgVol = volumeAvailable
+      ? volValues.reduce((s, v) => s + (v as number), 0) / volValues.length
+      : null;
+    const cVol = optionalFinite(c.volume);
+    const nextVol = nextC ? optionalFinite(nextC.volume) : null;
+
+    // Vol filter (no volume => no volume bonus)
+    if (avgVol !== null && avgVol > 0 && cVol !== null && cVol >= avgVol * 1.5) bonus += 3;
+    else if (avgVol !== null && avgVol > 0 && nextVol !== null && nextVol >= avgVol * 1.5) bonus += 3;
     
     // Reaction filter
     if (nextC) {
@@ -541,9 +553,18 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
           if (isEqSweep) baseBonus += 5;
           
           const volWindow = candles.slice(Math.max(0, gi - 20), gi);
-          const avgVol = volWindow.reduce((s, x) => s + (x.volume || 0), 0) / (volWindow.length || 1);
-          const volumeRatio = (c.volume || 1) / (avgVol || 1);
-          const rawStrength = (wickLen / Math.max(1e-6, currentATR)) * Math.min(2.0, Math.max(0.7, volumeRatio));
+          const volValues = volWindow.map((x) => optionalFinite(x.volume));
+          const volumeAvailable =
+            volValues.length > 0 && !volValues.some((v) => v === null);
+          const avgVol = volumeAvailable
+            ? volValues.reduce((s, v) => s + (v as number), 0) / volValues.length
+            : null;
+          const cVol = optionalFinite(c.volume);
+          const volumeRatio =
+            cVol !== null && avgVol !== null && avgVol > 0 ? cVol / avgVol : null;
+          const volumeBoost =
+            volumeRatio === null ? 1.0 : Math.min(2.0, Math.max(0.7, volumeRatio));
+          const rawStrength = (wickLen / Math.max(1e-6, currentATR)) * volumeBoost;
           const sweepStrength = Math.min(1.0, Math.max(0.70, Number(rawStrength.toFixed(2))));
 
           liquiditySweep = {
@@ -581,9 +602,18 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
           if (isEqSweep) baseBonus += 5;
           
           const volWindow = candles.slice(Math.max(0, gi - 20), gi);
-          const avgVol = volWindow.reduce((s, x) => s + (x.volume || 0), 0) / (volWindow.length || 1);
-          const volumeRatio = (c.volume || 1) / (avgVol || 1);
-          const rawStrength = (wickLen / Math.max(1e-6, currentATR)) * Math.min(2.0, Math.max(0.7, volumeRatio));
+          const volValues = volWindow.map((x) => optionalFinite(x.volume));
+          const volumeAvailable =
+            volValues.length > 0 && !volValues.some((v) => v === null);
+          const avgVol = volumeAvailable
+            ? volValues.reduce((s, v) => s + (v as number), 0) / volValues.length
+            : null;
+          const cVol = optionalFinite(c.volume);
+          const volumeRatio =
+            cVol !== null && avgVol !== null && avgVol > 0 ? cVol / avgVol : null;
+          const volumeBoost =
+            volumeRatio === null ? 1.0 : Math.min(2.0, Math.max(0.7, volumeRatio));
+          const rawStrength = (wickLen / Math.max(1e-6, currentATR)) * volumeBoost;
           const sweepStrength = Math.min(1.0, Math.max(0.70, Number(rawStrength.toFixed(2))));
 
           liquiditySweep = {
@@ -769,10 +799,10 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
     if (localPivotLows.length >= 2) {
       const p1 = localPivotLows[localPivotLows.length - 2];
       const p2 = localPivotLows[localPivotLows.length - 1];
-      const rsi1 = rsiSeries[p1.index] ?? 50;
-      const rsi2 = rsiSeries[p2.index] ?? 50;
+      const rsi1 = optionalFinite(rsiSeries[p1.index]);
+      const rsi2 = optionalFinite(rsiSeries[p2.index]);
 
-      if (p2.price < p1.price && rsi2 > rsi1) {
+      if (rsi1 !== null && rsi2 !== null && p2.price < p1.price && rsi2 > rsi1) {
         evalBullishDiv = {
           detected: true,
           type: 'BULLISH',
@@ -786,10 +816,10 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
     if (localPivotHighs.length >= 2) {
       const p1 = localPivotHighs[localPivotHighs.length - 2];
       const p2 = localPivotHighs[localPivotHighs.length - 1];
-      const rsi1 = rsiSeries[p1.index] ?? 50;
-      const rsi2 = rsiSeries[p2.index] ?? 50;
+      const rsi1 = optionalFinite(rsiSeries[p1.index]);
+      const rsi2 = optionalFinite(rsiSeries[p2.index]);
 
-      if (p2.price > p1.price && rsi2 < rsi1) {
+      if (rsi1 !== null && rsi2 !== null && p2.price > p1.price && rsi2 < rsi1) {
         evalBearishDiv = {
           detected: true,
           type: 'BEARISH',
@@ -801,9 +831,9 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
     }
 
     // Trendline Breakout at evalIdx
-    const evalCurrentRsi = rsiSeries[evalIdx] ?? 50;
+    const evalCurrentRsi = optionalFinite(rsiSeries[evalIdx]);
 
-    if (evalIdx > 15) {
+    if (evalCurrentRsi !== null && evalIdx > 15) {
       // Create pseudo candles for RSI up to evalIdx - 1
       const rsiPseudoCandles = rsiSeries.slice(0, evalIdx).map((rsi, i) => ({
         time: candles[i].time,
@@ -831,7 +861,8 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
       if (rsiTrendlines.operativeResistance) {
          const line = rsiTrendlines.operativeResistance;
          const expectedRsi = line.point1.price + line.slope * (evalIdx - line.point1.index);
-         if (evalCurrentRsi > expectedRsi && (rsiSeries[evalIdx-1] || 50) <= expectedRsi) {
+         const prevRsi = optionalFinite(rsiSeries[evalIdx - 1]);
+         if (prevRsi !== null && evalCurrentRsi > expectedRsi && prevRsi <= expectedRsi) {
             evalTlBreak = { detected: true, type: 'BULLISH' };
          }
       }
@@ -839,7 +870,8 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
       if (!evalTlBreak.detected && rsiTrendlines.operativeSupport) {
          const line = rsiTrendlines.operativeSupport;
          const expectedRsi = line.point1.price + line.slope * (evalIdx - line.point1.index);
-         if (evalCurrentRsi < expectedRsi && (rsiSeries[evalIdx-1] || 50) >= expectedRsi) {
+         const prevRsi = optionalFinite(rsiSeries[evalIdx - 1]);
+         if (prevRsi !== null && evalCurrentRsi < expectedRsi && prevRsi >= expectedRsi) {
             evalTlBreak = { detected: true, type: 'BEARISH' };
          }
       }
@@ -1075,12 +1107,19 @@ export function evaluateTechnicalSetup(candles: Candle[], timeframe: '15m' | '1h
     const tlType = isBullishBreak ? 'BULLISH' : (isBearishBreak ? 'BEARISH' : 'NONE');
 
     const volWindow = candles.slice(-21, -1);
-    const avgVol = volWindow.length > 0 ? volWindow.reduce((s, c) => s + (c.volume || 0), 0) / volWindow.length : 1;
-    const volExpansion = (candles[lastGlobalIdx].volume || 1) / (avgVol || 1);
+    const volValues = volWindow.map((c) => optionalFinite(c.volume));
+    const candleVol = optionalFinite(candles[lastGlobalIdx].volume);
+    const volumeAvailable =
+      candleVol !== null && volValues.length > 0 && !volValues.some((v) => v === null);
+    const avgVol = volumeAvailable
+      ? volValues.reduce((s, v) => s + (v as number), 0) / volValues.length
+      : null;
+    const volExpansion =
+      candleVol !== null && avgVol !== null && avgVol > 0 ? candleVol / avgVol : null;
 
     // Section 5.2: Kırılım ve Retest Kanıtı
     const penetration = Math.min(1.0, Math.abs(currentPrice - diagonalTrend.brokenLevel) / Math.max(1e-6, currentATR * 0.5));
-    const volumeRatio = Math.min(1.0, volExpansion / 2.0);
+    const volumeRatio = volExpansion === null ? 0 : Math.min(1.0, volExpansion / 2.0);
     const lineQuality = diagonalTrend.touches >= 3 ? 1.0 : 0.70;
     const tlStrength = Number((0.4 * penetration + 0.3 * volumeRatio + 0.3 * lineQuality).toFixed(2));
 
@@ -1253,7 +1292,7 @@ export function calculateStructuralTargets(
   }
 
   const riskDist = Math.max(entryPrice * 0.005, Math.abs(entryPrice - invalidationPrice));
-  const poc = primaryIndicators.volumeProfilePOC || 0;
+  const poc = optionalFinite(primaryIndicators.volumeProfilePOC);
 
   let target1 = 0;
   let target2 = 0;
@@ -1284,7 +1323,7 @@ export function calculateStructuralTargets(
     // Target 1: En yakın yapısal swing veya POC veya Fib 1.272
     if (upperSwings.length > 0) {
       target1 = formatDynamicPrice(upperSwings[0]);
-    } else if (poc > entryPrice * 1.01) {
+    } else if (poc !== null && poc > entryPrice * 1.01) {
       target1 = formatDynamicPrice(poc);
     } else {
       target1 = fib1272;
@@ -1346,7 +1385,7 @@ export function calculateStructuralTargets(
     // Target 1: En yakın yapısal swing low veya POC veya Fib 1.272
     if (lowerSwings.length > 0) {
       target1 = formatDynamicPrice(lowerSwings[0]);
-    } else if (poc < entryPrice * 0.99 && poc > 0) {
+    } else if (poc !== null && poc < entryPrice * 0.99 && poc > 0) {
       target1 = formatDynamicPrice(poc);
     } else {
       target1 = fib1272;
@@ -1411,9 +1450,16 @@ export function evaluateMTF(
   const h1Indicators = evaluateTechnicalSetup(cleanH1, '1h');
   let m15Indicators = cleanM15.length > 0 ? evaluateTechnicalSetup(cleanM15, '15m') : h1Indicators;
 
-  const lastDaily = dailyCandles[dailyCandles.length - 1]?.close || 0;
+  const lastDaily = optionalFinite(dailyCandles[dailyCandles.length - 1]?.close);
   const dailyEma50 = dailyIndicators.ema50;
-  const dailyBias = lastDaily > dailyEma50 ? 'BULLISH' : lastDaily < dailyEma50 ? 'BEARISH' : 'NEUTRAL';
+  const dailyBias =
+    lastDaily === null
+      ? 'NEUTRAL'
+      : lastDaily > dailyEma50
+      ? 'BULLISH'
+      : lastDaily < dailyEma50
+      ? 'BEARISH'
+      : 'NEUTRAL';
 
   const weeklyBias = weeklyCandles.length > 5 && weeklyCandles[weeklyCandles.length - 1].close > weeklyCandles[weeklyCandles.length - 5].close
     ? 'BULLISH'
@@ -1582,13 +1628,15 @@ export function evaluateMTF(
 
     // 4. ADDITIVE BOOSTER 3: Hacim / RVOL Genişlemesi (Maksimum +10 Puan)
     let volBooster = 0;
-    const volRatio = primaryIndicators.volumeExpansionRatio || 1.0;
-    if (volRatio >= 1.5) {
-      volBooster = 10;
-    } else if (volRatio >= 1.2) {
-      volBooster = 6;
-    } else if (volRatio >= 1.0) {
-      volBooster = 3;
+    const volRatio = optionalFinite(primaryIndicators.volumeExpansionRatio);
+    if (volRatio !== null) {
+      if (volRatio >= 1.5) {
+        volBooster = 10;
+      } else if (volRatio >= 1.2) {
+        volBooster = 6;
+      } else if (volRatio >= 1.0) {
+        volBooster = 3;
+      }
     }
     volBooster = Math.min(10, volBooster);
 
@@ -1597,12 +1645,18 @@ export function evaluateMTF(
     const dirBias = candidateDirection === 'LONG' ? 'BULLISH' : 'BEARISH';
     if (weeklyBias === dirBias) mtfAlignCount++;
     if (dailyBias === dirBias) mtfAlignCount++;
-    const h4Trend = (h4Candles[h4Candles.length - 1]?.close || 0) >= primaryIndicators.ema50 ? 'LONG' : 'SHORT';
-    if (h4Trend === candidateDirection) mtfAlignCount++;
-    const h1Trend = (h1Candles[h1Candles.length - 1]?.close || 0) >= h1Indicators.ema50 ? 'LONG' : 'SHORT';
-    if (h1Trend === candidateDirection) mtfAlignCount++;
-    const m15Trend = (cleanM15[cleanM15.length - 1]?.close || 0) >= m15Indicators.ema50 ? 'LONG' : 'SHORT';
-    if (m15Trend === candidateDirection) mtfAlignCount++;
+    const h4Close = optionalFinite(h4Candles[h4Candles.length - 1]?.close);
+    const h4Trend =
+      h4Close === null ? null : h4Close >= primaryIndicators.ema50 ? 'LONG' : 'SHORT';
+    if (h4Trend !== null && h4Trend === candidateDirection) mtfAlignCount++;
+    const h1Close = optionalFinite(h1Candles[h1Candles.length - 1]?.close);
+    const h1Trend =
+      h1Close === null ? null : h1Close >= h1Indicators.ema50 ? 'LONG' : 'SHORT';
+    if (h1Trend !== null && h1Trend === candidateDirection) mtfAlignCount++;
+    const m15Close = optionalFinite(cleanM15[cleanM15.length - 1]?.close);
+    const m15Trend =
+      m15Close === null ? null : m15Close >= m15Indicators.ema50 ? 'LONG' : 'SHORT';
+    if (m15Trend !== null && m15Trend === candidateDirection) mtfAlignCount++;
 
     let mtfBooster = 0;
     if (mtfAlignCount === 5) {
@@ -1628,6 +1682,7 @@ export function evaluateMTF(
            points += 10; // Structural break correlation!
         }
         if (macroData.trend === (expectedDir === 'LONG' ? 'BULLISH' : 'BEARISH') ||
+            macroData.change24h !== null &&
             (expectedDir === 'LONG' ? macroData.change24h > 0 : macroData.change24h < 0)) {
            points += 2; 
         }
@@ -1665,7 +1720,14 @@ export function evaluateMTF(
   }
 
   // Section 4.4 & 7.0: Targets, Invalidation Level, and Risk-to-Reward Ratio calculation
-  const currentPrice = h4Candles[h4Candles.length - 1]?.close || 100;
+  const lastH4Close = optionalFinite(h4Candles[h4Candles.length - 1]?.close);
+  if (lastH4Close === null) {
+    validH4 = false;
+    direction = null;
+  }
+  // Invalid path sentinel: validH4 is false, so 0 is never presented as a
+  // market price. No synthetic 100 fallback.
+  const currentPrice = lastH4Close === null ? 0 : lastH4Close;
   const fvgTop = primaryIndicators.fvgZone?.detected ? primaryIndicators.fvgZone.top : (candidateDirection === 'LONG' ? currentPrice * 1.005 : currentPrice * 1.015);
   const fvgBottom = primaryIndicators.fvgZone?.detected ? primaryIndicators.fvgZone.bottom : (candidateDirection === 'LONG' ? currentPrice * 0.985 : currentPrice * 0.995);
   const atr = (primaryIndicators.atr14 && primaryIndicators.atr14 > 0) ? primaryIndicators.atr14 : currentPrice * 0.02;

@@ -328,7 +328,20 @@ export interface ForensicNumericEvidence<T = number> {
   source: string;
   sourceTime: number;
   timeframe: Timeframe | "M15" | "MACRO_1D" | "1d" | "4h" | "1h";
-  sourceType: "PIVOT" | "OUTER_ENVELOPE" | "BREAKOUT_LEDGER" | "RSI_ENGINE" | "SWEEP_ENGINE" | "MACRO_FEED" | "RSI_DIVERGENCE_ENGINE" | "VOLUME_ENGINE";
+  sourceType:
+    | "PIVOT"
+    | "OUTER_ENVELOPE"
+    | "BREAKOUT_LEDGER"
+    | "RSI_ENGINE"
+    | "SWEEP_ENGINE"
+    | "MACRO_FEED"
+    | "RSI_DIVERGENCE_ENGINE"
+    | "VOLUME_ENGINE"
+    | "RSI_COMBINED_ENGINE"
+    | "EXHAUSTION_ENGINE"
+    | "SR_FIB_ENGINE"
+    | "MTF_ENGINE"
+    | "INTEGRITY_GATE";
   snapshotId: string;
   calculationVersion: string;
   status: ForensicEvidenceStatus;
@@ -365,21 +378,38 @@ export function isValidatedBreakoutCandidate(candidate: unknown): candidate is V
 
 export interface CanonicalScoreComponents {
   readonly priceBreakout: number;  // 0 or 45
-  readonly rsiBreakout: number;    // 0 or 40
-  readonly rsiDivergence: number;  // 0 or 25
+  readonly rsiBreakout: number;    // Legacy breakdown evidence: 0 or 40
+  readonly rsiDivergence: number;  // Legacy divergence evidence: 0 or 25
   readonly liquiditySweep: number; // 0 or 10
   readonly volumeChange: number;   // 0 or 15
   readonly structure?: number;     // Legacy historical
-  readonly rsi?: number;           // Legacy historical
+  readonly rsi?: number;           // C-13=B combined RSI: 0 or 30
   readonly volume?: number;        // Legacy historical
   readonly sweep?: number;         // Legacy historical
-  readonly macro?: number;         // Legacy historical
+  readonly macro?: number;         // C-13=B: 0 or 15
+  readonly exhaustion?: number;    // C-13=B: 0 or 10
+  readonly srFib?: number;         // C-13=B: 0 or 5
+  readonly mtf?: number;           // C-13=B: 0 or 5
 }
 
 export interface CanonicalOpportunityScore {
-  readonly overallScore: number; // 0 - 135 strictly equals sum of binary components
-  readonly isEligible: boolean;   // overallScore >= 50 && priceBreakout === 45
+  readonly overallScore: number; // 0 - 135, N/A weights removed then normalized to 135
+  readonly isEligible: boolean;   // overallScore >= 68 && priceBreakout === 45
   readonly components: CanonicalScoreComponents;
+  readonly componentWeights?: readonly number[]; // C-13=B: [45,30,10,15,15,10,5,5]
+  readonly componentAvailability?: {
+    readonly price: boolean;
+    readonly rsi: boolean;
+    readonly sweep: boolean;
+    readonly volume: boolean;
+    readonly macro: boolean;
+    readonly exhaustion: boolean;
+    readonly srFib: boolean;
+    readonly mtf: boolean;
+  };
+  readonly naNormalized?: boolean;
+  readonly availableWeight?: number;
+  readonly earnedPoints?: number;
   readonly componentCapAudit?: {
     readonly priceBreakoutCapped?: boolean;
     readonly rsiBreakoutCapped?: boolean;
@@ -403,6 +433,9 @@ export interface CanonicalOpportunityScore {
     readonly volume?: ForensicNumericEvidence<any>;
     readonly sweep?: ForensicNumericEvidence<any>;
     readonly macro?: ForensicNumericEvidence<any>;
+    readonly exhaustion?: ForensicNumericEvidence<any>;
+    readonly srFib?: ForensicNumericEvidence<any>;
+    readonly mtf?: ForensicNumericEvidence<any>;
   };
   readonly engineVersion: string;
   readonly calculatedAt: number;

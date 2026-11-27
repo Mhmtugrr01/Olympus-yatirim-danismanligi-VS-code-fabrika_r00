@@ -5,6 +5,7 @@ import { getMacroSnapshot } from '../market-data';
 import { getAllMarketRegimes } from './market-regime-agent';
 import { D, formatDec } from '../utils/math';
 import { calculateSignalPnL } from '../utils/pnl-calculator';
+import { DataIntegrityError, optionalFinite, requireFinite } from '../utils/integrity';
 
 let genAIInstance: GoogleGenAI | null = null;
 
@@ -95,9 +96,22 @@ export async function determineCapitalAllocation(
   const curatedNewPool = newOpportunities
     .filter(op => op.isCuratedTop10 === true || (op.curatorRank !== undefined && op.curatorRank <= 10));
   
-  const eligibleNewOpportunities = (curatedNewPool.length > 0 
-    ? curatedNewPool 
-    : [...newOpportunities].sort((a, b) => (b.curatorScore || b.overallScore || 0) - (a.curatorScore || a.overallScore || 0))
+  const rankScore = (op: SignalOpportunity): number => {
+    const curator = optionalFinite(op.curatorScore);
+    if (curator !== null) return curator;
+    const overall = optionalFinite(op.overallScore);
+    if (overall !== null) return overall;
+    throw new DataIntegrityError(
+      `${op.symbol} curatorScore/overallScore eksik; sıralamaya giremez`
+    );
+  };
+  const rankableNewOpportunities = newOpportunities.filter(
+    (op) => optionalFinite(op.curatorScore) !== null || optionalFinite(op.overallScore) !== null
+  );
+
+  const eligibleNewOpportunities = (curatedNewPool.length > 0
+    ? curatedNewPool
+    : rankableNewOpportunities.sort((a, b) => rankScore(b) - rankScore(a))
   ).slice(0, 10);
 
   const eligibleActiveSignals = activeSignals
@@ -108,11 +122,12 @@ export async function determineCapitalAllocation(
   // 1. ZİRVEDEN İTİBAREN DRAWDOWN (HIGH-WATER MARK) DEVRE KESİCİSİ
   // --------------------------------------------------------------------------
   const allSignals = getSignalsStore();
-  const closedSignals = allSignals.filter(s => 
-    s.closedAt !== undefined
+  const closedSignals = allSignals.filter(s => optionalFinite(s.closedAt) !== null);
+
+  closedSignals.sort(
+    (a, b) =>
+      requireFinite(a.closedAt, 'closedAt') - requireFinite(b.closedAt, 'closedAt')
   );
-  
-  closedSignals.sort((a, b) => (a.closedAt || 0) - (b.closedAt || 0));
 
   let currentEquityR = D(0);
   let peakEquityR = D(0);
@@ -408,7 +423,7 @@ export async function determineCapitalAllocation(
 // YARDIMCI MATEMATİK FONKSİYONLARI (DECIMAL.JS İLE)
 // --------------------------------------------------------------------------
 export function calculateSizing(op: SignalOpportunity, isPanicPhase: boolean, isNewEntry: boolean = false, regimeSizeMultiplier = 1.0) {
-  let score = op.overallScore || 0;
+  const score = requireFinite(op.overallScore, 'overallScore');
   let mult = D(0);
   
   // Section 17.3 Skor Çarpanı (Dar Aralık)

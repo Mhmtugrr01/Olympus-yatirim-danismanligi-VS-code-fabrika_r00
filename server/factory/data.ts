@@ -155,14 +155,20 @@ export async function getCandles(symbol: string, years = 10): Promise<Candle[]> 
     const res: any = await yf.chart(symbol, { period1, interval: '1d' });
     const quotes: any[] = res?.quotes || [];
     const candles: Candle[] = quotes
-      .filter((q: any) => q && Number.isFinite(Number(q.close)) && Number(q.close) > 0)
+      .filter(
+        (q: any) =>
+          q &&
+          Number.isFinite(Number(q.close)) &&
+          Number(q.close) > 0 &&
+          ['open', 'high', 'low', 'volume'].every((k) => Number.isFinite(Number(q[k])))
+      )
       .map((q: any) => ({
         time: new Date(q.date).getTime(),
-        open: Number(q.open ?? q.close),
-        high: Number(q.high ?? q.close),
-        low: Number(q.low ?? q.close),
+        open: Number(q.open),
+        high: Number(q.high),
+        low: Number(q.low),
         close: Number(q.close),
-        volume: Number(q.volume ?? 0)
+        volume: Number(q.volume)
       }));
     histCache.set(cacheKey, { at: Date.now(), data: candles });
     return candles;
